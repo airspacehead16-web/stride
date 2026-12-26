@@ -1,0 +1,2179 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  LayoutDashboard, Utensils, Activity, HeartPulse, TrendingUp, Pill,
+  FileHeart, Dumbbell, BookOpen, Sun, Calendar as CalendarIcon,
+  BarChart3, Settings, ChevronLeft, ChevronRight, Plus, Search,
+  Edit2, Trash2, X, Download, Upload, Flame, Droplets, Footprints,
+  Moon, Zap, Bookmark, BookmarkCheck, CheckCircle2, Circle, Menu,
+  ArrowUpRight, RefreshCw, Sparkles, UserPlus, Check, Pause, Archive,
+  AlertTriangle, ShieldAlert, Clock, Award, Info
+} from 'lucide-react';
+import {
+  AreaChart, Area, BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
+} from 'recharts';
+
+// ============================================================================
+// EXACT BRAND TOKENS & CONSTANTS
+// ============================================================================
+const COLORS = {
+  obsidian: '#080B0F',
+  graphite: '#111821',
+  slate: '#252C35',
+  offWhite: '#F5F7FA',
+  muted: '#929CAA',
+  arctic: '#56C8F5',
+  lime: '#C5F36A',
+};
+
+const STORAGE_KEY = 'stride_rebuild_v3';
+const TODAY_STR = new Date().toISOString().split('T')[0];
+
+const getPastDate = (daysAgo) => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return d.toISOString().split('T')[0];
+};
+
+const formatDateShort = (dateStr) => {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+
+const formatPace = (secondsPerKm) => {
+  if (!secondsPerKm || !isFinite(secondsPerKm) || secondsPerKm <= 0) return '—';
+  const m = Math.floor(secondsPerKm / 60);
+  const s = Math.round(secondsPerKm % 60);
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+};
+
+const formatDuration = (totalSeconds) => {
+  if (!totalSeconds || totalSeconds <= 0) return '0m';
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = Math.round(totalSeconds % 60);
+  if (h > 0) return `${h}h ${m}m`;
+  if (s > 0 && totalSeconds < 3600) return `${m}m ${s}s`;
+  return `${m}m`;
+};
+
+const getInitials = (name = 'U') =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'U';
+
+const uid = (prefix = 'id') => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+// ============================================================================
+// CLEAN SLATE PROFILE FACTORY (ZERO PREREQUISITE / ZERO DEMO DATA)
+// ============================================================================
+const createCleanProfile = (id, name, subtitle = 'Personal Profile') => ({
+  id,
+  name,
+  subtitle,
+  isSample: false,
+  goals: {
+    calories: 2200,
+    protein: 140,
+    carbs: 250,
+    fat: 70,
+    fibre: 30,
+    waterMl: 2500,
+    steps: 10000,
+    weeklyKm: 30,
+    sleepHours: 8,
+    targetRace: 'Half Marathon (21.1 km)',
+  },
+  prefs: { distanceUnit: 'km', weightUnit: 'kg' },
+  foods: [],
+  meals: [],
+  workouts: [],
+  plannedSessions: [],
+  recovery: [],
+  medications: [],
+  medicalRecords: [],
+  habits: [],
+  glossaryBookmarks: [],
+  glossaryLearned: [],
+});
+
+const createInitialState = () => ({
+  version: 3,
+  activeProfileId: 'primary',
+  profiles: {
+    primary: createCleanProfile('primary', 'Primary Profile', 'Personal • Clean Slate'),
+  },
+});
+
+// OPTIONAL Sample Preview (ONLY triggered manually inside Settings)
+const buildSamplePreview = (existingProfile) => {
+  const sampleFoods = [
+    { id: 'sf1', name: 'Rolled Oats', brand: 'Wholegrain', category: 'Grains', servingQty: 60, servingUnit: 'g', refQty: 100, cal: 379, protein: 13.2, carbs: 67.7, fat: 6.5, fibre: 10.1, sugar: 1.0, sodium: 2, notes: 'Dry weight', source: 'Sample Preview' },
+    { id: 'sf2', name: 'Greek Yoghurt (2%)', brand: 'Plain', category: 'Dairy', servingQty: 170, servingUnit: 'g', refQty: 100, cal: 73, protein: 10.0, carbs: 3.9, fat: 2.0, fibre: 0, sugar: 3.6, sodium: 35, notes: 'Chilled', source: 'Sample Preview' },
+    { id: 'sf3', name: 'Chicken Breast (Cooked)', brand: 'Lean', category: 'Protein', servingQty: 150, servingUnit: 'g', refQty: 100, cal: 165, protein: 31.0, carbs: 0, fat: 3.6, fibre: 0, sugar: 0, sodium: 74, notes: 'Grilled', source: 'Sample Preview' },
+    { id: 'sf4', name: 'Basmati Rice (Cooked)', brand: 'White', category: 'Grains', servingQty: 180, servingUnit: 'g', refQty: 100, cal: 130, protein: 2.7, carbs: 28.2, fat: 0.3, fibre: 0.4, sugar: 0.1, sodium: 1, notes: 'Steamed', source: 'Sample Preview' },
+  ];
+  const sampleMeals = [
+    { id: 'sm1', date: TODAY_STR, category: 'Breakfast', foodId: 'sf1', foodName: 'Rolled Oats', qty: 70, unit: 'g', cal: 265, protein: 9.2, carbs: 47.4, fat: 4.6, fibre: 7.1, sugar: 0.7 },
+    { id: 'sm2', date: TODAY_STR, category: 'Breakfast', foodId: 'sf2', foodName: 'Greek Yoghurt (2%)', qty: 200, unit: 'g', cal: 146, protein: 20.0, carbs: 7.8, fat: 4.0, fibre: 0, sugar: 7.2 },
+    { id: 'sm3', date: TODAY_STR, category: 'Lunch', foodId: 'sf3', foodName: 'Chicken Breast (Cooked)', qty: 180, unit: 'g', cal: 297, protein: 55.8, carbs: 0, fat: 6.5, fibre: 0, sugar: 0 },
+    { id: 'sm4', date: TODAY_STR, category: 'Lunch', foodId: 'sf4', foodName: 'Basmati Rice (Cooked)', qty: 220, unit: 'g', cal: 286, protein: 5.9, carbs: 62.0, fat: 0.7, fibre: 0.9, sugar: 0.2 },
+  ];
+  const sampleWorkouts = [
+    {
+      id: 'sw1', date: TODAY_STR, startTime: '06:30', type: 'Running', runType: 'Tempo Run',
+      name: 'Morning Threshold Session', distance: 10.0, duration: 2880, movingTime: 2860,
+      avgHR: 161, maxHR: 176, elevationGain: 64, cadence: 178, strideLength: 1.18, gct: 226,
+      verticalOsc: 7.9, power: 288, rpe: 7.5, notes: 'Controlled threshold effort.', fuelNotes: 'Water pre-run', source: 'Sample Preview',
+      z1: 180, z2: 420, z3: 720, z4: 1320, z5: 240,
+      splits: [
+        { label: '1 km', timeSec: 312, hr: 142, elev: 4 },
+        { label: '2 km', timeSec: 296, hr: 151, elev: 8 },
+        { label: '3 km', timeSec: 280, hr: 161, elev: -4 },
+        { label: '4 km', timeSec: 274, hr: 168, elev: 6 },
+        { label: '5 km', timeSec: 270, hr: 171, elev: -2 },
+        { label: '6 km', timeSec: 268, hr: 173, elev: 4 },
+      ],
+    },
+    {
+      id: 'sw2', date: getPastDate(2), startTime: '06:45', type: 'Running', runType: 'Easy Run',
+      name: 'Zone 2 Aerobic Base', distance: 8.2, duration: 2780, avgHR: 139, maxHR: 148,
+      elevationGain: 38, cadence: 172, rpe: 4, notes: 'Easy conversational run.', source: 'Sample Preview',
+      z1: 240, z2: 2400, z3: 140, z4: 0, z5: 0, splits: [],
+    },
+  ];
+  const sampleRecovery = Array.from({ length: 7 }, (_, i) => ({
+    id: `sr_${i}`, date: getPastDate(6 - i),
+    hrv: 58 + (i % 3) * 4, rhr: 52 - (i % 2),
+    sleepHours: +(7.1 + (i % 3) * 0.4).toFixed(1), sleepScore: 79 + (i % 4) * 3,
+    vo2max: +(51.2 + i * 0.1).toFixed(1), trainingLoad: 58 + (i % 3) * 12,
+    readiness: 76 + (i % 3) * 6, fatigue: 3, soreness: 2, wellbeing: 8,
+    restingKcal: 1720, activeKcal: 540, steps: 8800 + i * 350, waterMl: 2000, source: 'Sample Preview',
+  }));
+  return {
+    ...existingProfile,
+    isSample: true,
+    foods: sampleFoods,
+    meals: sampleMeals,
+    workouts: sampleWorkouts,
+    plannedSessions: [
+      { id: 'sp1', date: getPastDate(-1), type: 'Running', title: 'Easy Recovery Jog', targetDist: 5, targetDur: 30, completed: false },
+    ],
+    recovery: sampleRecovery,
+    medications: [
+      { id: 'smed1', name: 'Vitamin D3', dosage: '2000 IU', frequency: 'Once daily', route: 'Oral', clinician: 'Sample Entry', startDate: TODAY_STR, nextReview: '', status: 'active', notes: 'With breakfast.', logs: { [TODAY_STR]: 'taken' } },
+    ],
+    medicalRecords: [
+      { id: 'smr1', date: getPastDate(14), test: 'Weight', value: 71.2, unit: 'kg', range: 'Personal baseline', notes: '', source: 'Sample Preview' },
+      { id: 'smr2', date: TODAY_STR, test: 'Weight', value: 70.8, unit: 'kg', range: 'Personal baseline', notes: '', source: 'Sample Preview' },
+      { id: 'smr3', date: getPastDate(7), test: 'Blood Pressure (Systolic)', value: 118, unit: 'mmHg', range: '< 120', notes: 'Seated', source: 'Sample Preview' },
+    ],
+    habits: [
+      { id: 'sh1', name: '10 min Mobility Routine', logs: { [TODAY_STR]: true, [getPastDate(1)]: true, [getPastDate(2)]: true } },
+      { id: 'sh2', name: '2.5L Hydration Target', logs: { [TODAY_STR]: true, [getPastDate(2)]: true } },
+    ],
+  };
+};
+
+// ============================================================================
+// SCIENCE GLOSSARY & EXERCISE LIBRARY
+// ============================================================================
+const GLOSSARY_ENTRIES = [
+  {
+    id: 'vo2max', term: 'VO₂ Max', category: 'Exercise Physiology', diagram: 'zones',
+    def: 'Maximum rate of oxygen your body can consume and utilise during intense exercise.',
+    science: 'Integrates cardiac output (stroke volume × heart rate) and arteriovenous oxygen extraction inside working skeletal muscle mitochondria.',
+    inside: 'Stroke volume peaks, capillary beds open wide, and oxidative phosphorylation hits maximum throughput.',
+    why: 'Strongest physiological marker of cardiorespiratory ceiling and aerobic endurance potential.',
+    how: 'Gold standard: lab metabolic gas test. Field: Cooper 12-min run or wearable algorithms.',
+    units: 'mL/kg/min',
+    interpret: 'Higher values indicate greater aerobic capacity. Compare trends over months rather than single readings.',
+    practical: 'Combine high-volume easy Zone 2 work with 1–2 weekly Zone 4–5 interval sessions.',
+    related: ['hrv', 'lactate_threshold', 'hr_zones'],
+  },
+  {
+    id: 'hrv', term: 'HRV (Heart Rate Variability)', category: 'Recovery & Sleep', diagram: 'wave',
+    def: 'Millisecond variation in time intervals between consecutive heartbeats (R-R intervals).',
+    science: 'Reflects the dynamic balance between sympathetic and parasympathetic (vagal) autonomic branches.',
+    inside: 'The vagus nerve slows the sinoatrial node during exhalation and eases during inhalation, creating healthy beat-to-beat fluctuation.',
+    why: 'Captures daily physiological stress, heavy training recovery, sleep debt, and early illness onset.',
+    how: 'Chest-strap ECG or overnight optical PPG sensors (commonly reported as RMSSD).',
+    units: 'ms (milliseconds)',
+    interpret: 'Always compare against your own 7–30 day baseline. Sudden drops alongside high fatigue suggest scaling back intensity.',
+    practical: 'Track 7-day rolling averages rather than reacting to a single morning dip.',
+    related: ['rhr', 'training_load', 'deep_sleep'],
+  },
+  {
+    id: 'rhr', term: 'Resting Heart Rate (RHR)', category: 'Recovery & Sleep', diagram: 'wave',
+    def: 'Heartbeats per minute at complete rest, ideally measured during deep sleep or immediately upon waking.',
+    science: 'Aerobic training expands left ventricular chamber volume, raising stroke volume so the heart pumps more blood per beat.',
+    inside: 'High vagal tone dominates during rest, lowering baseline sinoatrial firing rate.',
+    why: 'Reflects long-term cardiovascular adaptation and flags acute dehydration, stress, or incomplete recovery.',
+    how: 'Optical wrist sensor overnight, chest strap, or manual radial pulse count.',
+    units: 'bpm',
+    interpret: 'Lower resting values usually indicate stronger aerobic fitness; spikes of +5 to +10 bpm can signal fatigue.',
+    practical: 'Review alongside HRV and subjective soreness before hard workouts.',
+    related: ['hrv', 'vo2max', 'blood_pressure'],
+  },
+  {
+    id: 'lactate_threshold', term: 'Lactate Threshold', category: 'Exercise Physiology', diagram: 'zones',
+    def: 'Highest exercise intensity where blood lactate production matches lactate clearance.',
+    science: 'Above threshold, hydrogen ions accumulate faster than mitochondria oxidise pyruvate, rapidly driving acidosis and fatigue.',
+    inside: 'Fast-twitch fibres recruit heavily and shift energy supply steeply toward anaerobic glycolysis.',
+    why: 'Often a stronger predictor of half-marathon and marathon pace than VO₂ max alone.',
+    how: 'Lab blood lactate step test or estimated pace/HR sustainable for ~50–60 minutes.',
+    units: 'min/km, bpm, mmol/L',
+    interpret: 'Raising threshold lets you sustain faster speeds without blowing up.',
+    practical: 'Develop with 20–40 min tempo runs and cruise intervals at RPE 7–8/10.',
+    related: ['vo2max', 'hr_zones', 'glycogen'],
+  },
+  {
+    id: 'hr_zones', term: 'Heart-Rate Zones (Z1–Z5)', category: 'Exercise Physiology', diagram: 'zones',
+    def: 'Five intensity bands scaled to % of max heart rate or lactate threshold heart rate.',
+    science: 'Targeted zones recruit different metabolic pathways: fat oxidation & capillaries (Z2) vs cardiac peak & glycolysis (Z4–Z5).',
+    inside: 'Z1–Z2 rely primarily on slow-twitch fibres and aerobic metabolism; Z4–Z5 demand heavy anaerobic contribution.',
+    why: 'Prevents "grey zone" fatigue where easy days are too hard and key workouts suffer.',
+    how: 'Computed from measured HRmax, Heart Rate Reserve, or LTHR.',
+    units: 'bpm / % HRmax',
+    interpret: 'Polarised endurance athletes commonly target ~80% easy (Z1–Z2) and ~20% hard (Z4–Z5).',
+    practical: 'Keep easy runs genuinely conversational.',
+    related: ['vo2max', 'lactate_threshold', 'rhr'],
+  },
+  {
+    id: 'cadence', term: 'Running Cadence & Biomechanics', category: 'Running Biomechanics', diagram: 'wave',
+    def: 'Total steps taken per minute (spm) while running.',
+    science: 'Slightly higher cadence reduces vertical oscillation and braking forces at initial ground contact.',
+    inside: 'Optimising stiffness in the Achilles tendon and plantar fascia stores and returns elastic energy smoothly.',
+    why: 'Helps lower joint loading on knees and hips during high-mileage builds.',
+    how: 'Footpod, chest strap, or wrist accelerometer.',
+    units: 'spm (steps/min)',
+    interpret: 'Optimal cadence depends on leg length and speed; avoid forcing unnatural changes.',
+    practical: 'Introduce gentle +3–5% cadence cues during easy strides.',
+    related: ['vo2max', 'training_load'],
+  },
+  {
+    id: 'glycogen', term: 'Glycogen & Energy Systems', category: 'Nutrition', diagram: 'glycogen',
+    def: 'Branched glucose chains stored primarily in skeletal muscle and the liver for rapid ATP generation.',
+    science: 'Muscle glycogen fuels intense contractions; liver glycogen maintains blood glucose stability overnight and between meals.',
+    inside: 'Glycogenolysis breaks stored glucose down into ATP rapidly during Z3–Z5 efforts.',
+    why: 'Depletion causes sudden heavy fatigue ("bonking") in long endurance sessions.',
+    how: 'Inferred from carbohydrate intake and session duration.',
+    units: 'g (grams)',
+    interpret: 'Typical stores hold ~400–500 g in muscle and ~80–100 g in liver.',
+    practical: 'Fuel runs >75–90 min with 30–60 g carbs/hr and replenish post-run.',
+    related: ['protein_synthesis', 'tdee', 'lactate_threshold'],
+  },
+  {
+    id: 'protein_synthesis', term: 'Muscle Protein Synthesis', category: 'Nutrition', diagram: 'glycogen',
+    def: 'Repair and building of new skeletal muscle proteins from dietary amino acids.',
+    science: 'Stimulated by mechanical tension from resistance training and essential amino acids (especially leucine).',
+    inside: 'mTOR signalling activates ribosomes to assemble actin and myosin fibres.',
+    why: 'Supports tissue repair, strength gains, and lean mass retention.',
+    how: 'Practically managed via consistent daily protein distribution.',
+    units: 'g/day (or g/kg/day)',
+    interpret: 'Active individuals generally benefit from 1.4–2.0 g/kg spread across 3–5 meals.',
+    practical: 'Include 25–40 g protein after hard training sessions.',
+    related: ['tdee', 'glycogen'],
+  },
+  {
+    id: 'tdee', term: 'TDEE & Energy Balance', category: 'Nutrition', diagram: 'glycogen',
+    def: 'Total Daily Energy Expenditure: BMR + thermic effect of food + daily physical activity.',
+    science: 'Net Energy Balance = Calories Consumed − Total Calories Burned.',
+    inside: 'Organ maintenance (BMR) accounts for ~60–70% of daily energy expenditure.',
+    why: 'Drives long-term weight stability, fuelling adequacy, and recovery.',
+    how: 'Estimated from equations + wearable estimates (which carry inherent margin of error).',
+    units: 'kcal/day',
+    interpret: 'Compare 2–4 week body weight trends rather than trusting single-day wearable kcal totals.',
+    practical: 'Avoid deep deficits during peak marathon or half-marathon training blocks.',
+    related: ['protein_synthesis', 'glycogen'],
+  },
+  {
+    id: 'deep_sleep', term: 'Deep & REM Sleep Architecture', category: 'Recovery & Sleep', diagram: 'zones',
+    def: 'Restorative sleep stages driving physical tissue repair (Deep/N3) and neural recovery (REM).',
+    science: 'Deep sleep peaks with growth hormone secretion; REM consolidates motor patterns and emotional resilience.',
+    inside: 'Brain waves slow in N3; cortical activity surges while skeletal muscles relax in REM.',
+    why: 'Sleep restriction elevates cortisol, depresses HRV, and impairs endurance economy.',
+    how: 'Lab polysomnography (gold standard) or wearable movement/HR estimates.',
+    units: 'hours / minutes',
+    interpret: 'Prioritise 7–9 h total duration and consistent bed/wake windows.',
+    practical: 'Keep the bedroom cool, dark, and screen-free 45 minutes prior to sleep.',
+    related: ['hrv', 'rhr', 'training_load'],
+  },
+  {
+    id: 'training_load', term: 'Training Load (Acute vs Chronic)', category: 'Recovery & Sleep', diagram: 'zones',
+    def: 'Cumulative physiological stress placed on the body by workout duration and intensity.',
+    science: 'Balances short-term fatigue (acute load) against long-term fitness adaptation (chronic load).',
+    inside: 'Balanced load + recovery yields supercompensation; rapid spikes elevate injury risk.',
+    why: 'Helps avoid sudden mileage jumps (>10–20% per week).',
+    how: 'Session-RPE (duration × RPE), TRIMP, or wearable load scores.',
+    units: 'AU (Arbitrary Units)',
+    interpret: 'Progress gradually and include periodic lighter deload weeks.',
+    practical: 'Contextualise load with sleep quality, HRV, and soreness.',
+    related: ['hrv', 'deep_sleep'],
+  },
+  {
+    id: 'blood_pressure', term: 'Blood Pressure (Systolic / Diastolic)', category: 'Medical Terminology', diagram: 'wave',
+    def: 'Pressure exerted by circulating blood against systemic arterial walls.',
+    science: 'Systolic = peak ventricular contraction pressure; Diastolic = relaxation pressure between beats.',
+    inside: 'Governed by cardiac output, arterial elasticity, kidney balance, and autonomic tone.',
+    why: 'Core indicator of long-term cardiovascular health.',
+    how: 'Validated upper-arm cuff after 5 minutes seated quiet rest.',
+    units: 'mmHg',
+    interpret: 'Evaluate averages over multiple days with a clinician rather than single readings.',
+    practical: 'Record posture, cuff site, and time of day.',
+    related: ['rhr', 'hba1c'],
+  },
+  {
+    id: 'hba1c', term: 'HbA1c (Glycated Haemoglobin)', category: 'Medical Terminology', diagram: 'glycogen',
+    def: 'Percentage of haemoglobin coated with glucose, reflecting ~2–3 months of average blood sugar.',
+    science: 'Glucose binds irreversibly to red blood cells (~120 day lifespan) proportional to average glucose.',
+    inside: 'Smooths daily meal spikes into a longer-term glycaemic index.',
+    why: 'Standard clinical screening marker for metabolic health.',
+    how: 'Certified laboratory venous blood test.',
+    units: '% or mmol/mol',
+    interpret: 'Always review against your specific lab reference range with a clinician.',
+    practical: 'Store lab sheets chronologically to track multi-year trends.',
+    related: ['blood_pressure', 'tdee'],
+  },
+  {
+    id: 'hypertrophy', term: 'Muscle Hypertrophy & Endurance', category: 'Anatomy', diagram: 'glycogen',
+    def: 'Increase in skeletal muscle cross-sectional area vs ability to sustain repeated contractions.',
+    science: 'Mechanical tension drives myofibrillar hypertrophy; higher-rep aerobic work builds mitochondrial density.',
+    inside: 'Satellite cells fuse to damaged muscle fibres, thickening contractile filaments.',
+    why: 'Strength protects joints and improves running economy.',
+    how: 'Tracked via progressive resistance load and volume over time.',
+    units: 'kg × reps',
+    interpret: 'Pair 2x/week strength work with endurance training.',
+    practical: 'Focus on full range of motion and progressive overload.',
+    related: ['protein_synthesis', 'cadence'],
+  },
+];
+
+const EXERCISE_LIBRARY = [
+  { id: 'bench', name: 'Barbell Bench Press', muscle: 'Chest', primary: ['Pectoralis major'], secondary: ['Triceps', 'Anterior deltoids'], equipment: 'Barbell, Bench', difficulty: 'Intermediate', instructions: 'Retract shoulder blades, lower bar smoothly to mid-chest, press vertically.', mistakes: 'Flaring elbows excessively or bouncing off chest.', safety: 'Use safety pins or spotter on heavy sets.' },
+  { id: 'lat', name: 'Wide-Grip Lat Pulldown', muscle: 'Back', primary: ['Latissimus dorsi'], secondary: ['Biceps', 'Rhomboids'], equipment: 'Cable Machine', difficulty: 'Beginner', instructions: 'Pull elbows down toward ribs with tall chest, control weight upward.', mistakes: 'Using lower-back momentum to jerk weight.', safety: 'Never pull behind the neck.' },
+  { id: 'ohp', name: 'Standing Overhead Press', muscle: 'Shoulders', primary: ['Anterior/Medial deltoids'], secondary: ['Triceps', 'Core'], equipment: 'Barbell / Dumbbells', difficulty: 'Intermediate', instructions: 'Brace glutes and core, press strictly overhead without arching lower back.', mistakes: 'Excessive lumbar hyperextension.', safety: 'Keep ribs stacked over pelvis.' },
+  { id: 'curl', name: 'EZ-Bar Bicep Curl', muscle: 'Biceps', primary: ['Biceps brachii'], secondary: ['Brachialis'], equipment: 'EZ-Bar', difficulty: 'Beginner', instructions: 'Pin elbows gently at sides, curl under control, lower slowly over 2–3s.', mistakes: 'Swinging hips to initiate curl.', safety: 'Avoid hyperextending elbows at bottom.' },
+  { id: 'tri', name: 'Cable Rope Pushdown', muscle: 'Triceps', primary: ['Triceps brachii'], secondary: ['Anconeus'], equipment: 'Cable Rope', difficulty: 'Beginner', instructions: 'Extend elbows fully downward and gently flare rope at bottom.', mistakes: 'Letting elbows drift forward.', safety: 'Keep shoulders stable and down.' },
+  { id: 'core', name: 'Dead Bug Core Stability', muscle: 'Core', primary: ['Transverse & Rectus abdominis'], secondary: ['Obliques'], equipment: 'Bodyweight', difficulty: 'Beginner', instructions: 'Keep lower back flat against floor while extending opposite arm and leg.', mistakes: 'Letting lower back arch off floor.', safety: 'Spine-friendly staple for runners.' },
+  { id: 'squat', name: 'Barbell Back Squat', muscle: 'Quads', primary: ['Quadriceps'], secondary: ['Glutes', 'Hamstrings'], equipment: 'Barbell, Rack', difficulty: 'Intermediate', instructions: 'Brace core, sit hips down keeping knees aligned with toes, drive up.', mistakes: 'Knees caving inward (valgus).', safety: 'Set rack safeties appropriately.' },
+  { id: 'rdl', name: 'Romanian Deadlift (RDL)', muscle: 'Hamstrings', primary: ['Hamstrings'], secondary: ['Glutes', 'Erector spinae'], equipment: 'Barbell / Dumbbells', difficulty: 'Intermediate', instructions: 'Push hips straight back with soft knees and neutral spine until stretch.', mistakes: 'Rounding upper/lower back.', safety: 'Stop descent when hip hinge ends.' },
+  { id: 'glute', name: 'Barbell Hip Thrust', muscle: 'Glutes', primary: ['Gluteus maximus'], secondary: ['Hamstrings', 'Core'], equipment: 'Barbell, Bench', difficulty: 'Intermediate', instructions: 'Drive through heels to full hip extension, pause briefly, lower slowly.', mistakes: 'Overarching lower back at top.', safety: 'Use pad for comfort.' },
+  { id: 'calf', name: 'Standing Calf Raise', muscle: 'Calves', primary: ['Gastrocnemius'], secondary: ['Soleus', 'Achilles tendon'], equipment: 'Step / Dumbbells', difficulty: 'Beginner', instructions: 'Lower slowly to gentle stretch, press smoothly onto balls of feet.', mistakes: 'Bouncing rapidly at bottom.', safety: 'Builds Achilles tendon resilience.' },
+];
+
+const MUSCLE_GROUPS = ['All', 'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Core', 'Quads', 'Hamstrings', 'Glutes', 'Calves'];
+const GLOSSARY_CATEGORIES = ['All', 'Exercise Physiology', 'Recovery & Sleep', 'Running Biomechanics', 'Nutrition', 'Medical Terminology', 'Anatomy'];
+
+// ============================================================================
+// UI & ULTRA-VISUAL SVG PRIMITIVES
+// ============================================================================
+const Card = ({ children, className = '', onClick, glow = false }) => (
+  <div
+    onClick={onClick}
+    className={`bg-[#111821] border border-[#252C35] rounded-2xl p-4 sm:p-5 transition-all duration-200 ${
+      onClick ? 'cursor-pointer hover:border-[#56C8F5]/60 hover:bg-[#141d28]' : ''
+    } ${glow ? 'shadow-[0_0_32px_rgba(86,200,245,0.08)]' : ''} ${className}`}
+  >
+    {children}
+  </div>
+);
+
+const Badge = ({ children, color = 'blue', className = '' }) => {
+  const styles = {
+    blue: 'bg-[#56C8F5]/15 text-[#56C8F5] border-[#56C8F5]/30',
+    lime: 'bg-[#C5F36A]/15 text-[#C5F36A] border-[#C5F36A]/30',
+    grey: 'bg-[#252C35]/60 text-[#929CAA] border-[#252C35]',
+    amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    red: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+  };
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full border ${styles[color] || styles.grey} ${className}`}>
+      {children}
+    </span>
+  );
+};
+
+const Button = ({ children, variant = 'primary', size = 'md', className = '', onClick, type = 'button', disabled = false }) => {
+  const variants = {
+    primary: 'bg-[#56C8F5] text-[#080B0F] hover:bg-[#7ad5f8] font-semibold',
+    lime: 'bg-[#C5F36A] text-[#080B0F] hover:bg-[#d4f78c] font-semibold',
+    secondary: 'bg-[#1a232f] text-[#F5F7FA] border border-[#252C35] hover:border-[#56C8F5]/60',
+    danger: 'bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25',
+  };
+  const sizes = { sm: 'px-2.5 py-1.5 text-xs rounded-lg', md: 'px-4 py-2 text-xs rounded-xl', lg: 'px-5 py-2.5 text-sm rounded-xl' };
+  return (
+    <button type={type} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 transition-all duration-150 disabled:opacity-40 ${variants[variant]} ${sizes[size]} ${className}`}>
+      {children}
+    </button>
+  );
+};
+
+// Garmin / WHOOP Concentric Radial Gauge
+const RadialGauge = ({ value = null, max = 100, size = 128, stroke = 10, color = COLORS.arctic, label, sublabel, unit = '%', onClick }) => {
+  const hasVal = value !== null && value !== undefined && !isNaN(value);
+  const pct = hasVal && max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const offset = c - (pct / 100) * c;
+  const innerR = Math.max(8, r - stroke - 5);
+
+  return (
+    <button type="button" onClick={onClick} className={`flex flex-col items-center gap-1.5 group ${onClick ? 'cursor-pointer' : 'cursor-default'}`}>
+      <div className="relative" style={{ width: size, height: size }}>
+        <svg width={size} height={size} className="-rotate-90">
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#1b2430" strokeWidth={stroke} />
+          <circle cx={size / 2} cy={size / 2} r={innerR} fill="none" stroke="#252C35" strokeWidth="1.25" strokeDasharray="3 5" />
+          {hasVal ? (
+            <circle
+              cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
+              strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round"
+              className="transition-all duration-700 ease-out"
+            />
+          ) : (
+            <circle
+              cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="2"
+              strokeDasharray="6 10" strokeOpacity="0.45"
+              className="animate-[spin_18s_linear_infinite] origin-center"
+            />
+          )}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center px-1 text-center">
+          <span className={`font-extrabold tabular-nums leading-none ${size >= 120 ? 'text-xl' : 'text-sm'} ${hasVal ? 'text-[#F5F7FA]' : 'text-[#929CAA]'}`}>
+            {hasVal ? (unit === '%' ? `${Math.round(pct)}%` : value) : '—'}
+          </span>
+          {sublabel && <span className="text-[9px] text-[#929CAA] tabular-nums mt-1 leading-tight">{sublabel}</span>}
+        </div>
+      </div>
+      {label && <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#929CAA] group-hover:text-[#F5F7FA] transition-colors">{label}</span>}
+    </button>
+  );
+};
+
+// Sleek Animated SVG Empty-State Graphic
+const EmptyTrendGraphic = ({ title, subtitle, type = 'line', color = COLORS.arctic, ctaLabel, onCta }) => (
+  <div className="relative flex flex-col items-center justify-center min-h-[192px] rounded-xl bg-[#080B0F] border border-dashed border-[#252C35] overflow-hidden p-4">
+    <svg viewBox="0 0 360 110" className="w-full h-24 opacity-65 mb-2">
+      {[20, 48, 76, 100].map((y) => (
+        <line key={y} x1="0" y1={y} x2="360" y2={y} stroke="#252C35" strokeWidth="1" strokeDasharray="3 5" />
+      ))}
+      {type === 'bar' ? (
+        [24, 72, 120, 168, 216, 264, 312].map((x, idx) => (
+          <rect key={x} x={x} y={60 - (idx % 3) * 14} width="26" height={40 + (idx % 3) * 14} rx="5" fill="#111821" stroke={color} strokeOpacity="0.4" strokeDasharray="4 4" />
+        ))
+      ) : type === 'donut' ? (
+        <g transform="translate(180,55)">
+          <circle r="38" fill="none" stroke="#252C35" strokeWidth="10" />
+          <circle r="38" fill="none" stroke={color} strokeWidth="3" strokeDasharray="10 12" strokeOpacity="0.65" />
+          <circle r="24" fill="none" stroke={COLORS.lime} strokeWidth="1.5" strokeDasharray="4 6" strokeOpacity="0.55" />
+        </g>
+      ) : (
+        <>
+          <path d="M10 82 Q70 72 120 76 T230 48 T350 38" fill="none" stroke={color} strokeWidth="2" strokeDasharray="5 6" strokeOpacity="0.7" />
+          <path d="M10 92 Q90 88 160 80 T270 68 T350 58" fill="none" stroke={COLORS.lime} strokeWidth="1.5" strokeDasharray="3 7" strokeOpacity="0.45" />
+          <circle cx="120" cy="76" r="3.5" fill={color} fillOpacity="0.55" />
+          <circle cx="230" cy="48" r="3.5" fill={color} fillOpacity="0.55" />
+          <circle cx="350" cy="38" r="3.5" fill={color} fillOpacity="0.55" />
+        </>
+      )}
+    </svg>
+    <div className="text-center z-10">
+      <p className="text-xs font-semibold text-[#F5F7FA]">{title}</p>
+      <p className="text-[11px] text-[#929CAA] mt-0.5 max-w-xs">{subtitle}</p>
+      {ctaLabel && onCta && (
+        <button onClick={onCta} className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#56C8F5]/15 text-[#56C8F5] border border-[#56C8F5]/40 hover:bg-[#56C8F5]/25 transition-all">
+          <Plus className="w-3 h-3" /> {ctaLabel}
+        </button>
+      )}
+    </div>
+  </div>
+);
+
+// Animated Hydration Tank SVG
+const HydrationTank = ({ currentMl = 0, targetMl = 2500 }) => {
+  const pct = targetMl > 0 ? Math.min(100, Math.round((currentMl / targetMl) * 100)) : 0;
+  const fillH = Math.max(4, pct * 1.1);
+  return (
+    <div className="flex flex-col items-center justify-center">
+      <svg viewBox="0 0 110 140" className="w-24 h-28">
+        <defs>
+          <clipPath id="tankClipRebuild">
+            <rect x="20" y="18" width="70" height="110" rx="18" />
+          </clipPath>
+        </defs>
+        <rect x="38" y="8" width="34" height="12" rx="4" fill="#1b2430" stroke="#252C35" strokeWidth="1.5" />
+        <rect x="20" y="18" width="70" height="110" rx="18" fill="#080B0F" stroke="#252C35" strokeWidth="2" />
+        <g clipPath="url(#tankClipRebuild)">
+          <rect x="20" y={128 - fillH} width="70" height={fillH + 10} fill={COLORS.arctic} fillOpacity={pct > 0 ? 0.55 : 0.08} className="transition-all duration-700" />
+          {pct > 0 && <path d={`M15 ${128 - fillH} Q35 ${122 - fillH} 55 ${128 - fillH} T95 ${128 - fillH} L95 140 L15 140 Z`} fill={COLORS.arctic} fillOpacity="0.85" />}
+        </g>
+        <text x="55" y="76" textAnchor="middle" fill="#F5F7FA" fontSize="15" fontWeight="700" className="tabular-nums">{pct}%</text>
+      </svg>
+      <span className="text-[11px] font-semibold text-[#F5F7FA] tabular-nums">{(currentMl / 1000).toFixed(2)}L / {(targetMl / 1000).toFixed(1)}L</span>
+    </div>
+  );
+};
+
+// Mini Science Diagram SVG for Glossary
+const GlossaryMiniDiagram = ({ type }) => (
+  <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35] flex items-center justify-center">
+    {type === 'zones' ? (
+      <svg viewBox="0 0 280 70" className="w-full h-16">
+        {[
+          { l: 'Z1', w: 45, c: '#334155', p: '50-60%' },
+          { l: 'Z2', w: 55, c: '#56C8F5', p: '60-70%' },
+          { l: 'Z3', w: 50, c: '#7ad5f8', p: '70-80%' },
+          { l: 'Z4', w: 55, c: '#C5F36A', p: '80-90%' },
+          { l: 'Z5', w: 45, c: '#e2ff9e', p: '90-100%' },
+        ].reduce((acc, z, i) => {
+          const x = i === 0 ? 15 : acc.nextX;
+          acc.els.push(
+            <g key={z.l}>
+              <rect x={x} y="16" width={z.w - 3} height="24" rx="5" fill={z.c} fillOpacity="0.85" />
+              <text x={x + (z.w - 3) / 2} y="32" textAnchor="middle" fill="#080B0F" fontSize="10" fontWeight="800">{z.l}</text>
+              <text x={x + (z.w - 3) / 2} y="56" textAnchor="middle" fill="#929CAA" fontSize="8">{z.p}</text>
+            </g>
+          );
+          acc.nextX = x + z.w;
+          return acc;
+        }, { els: [], nextX: 15 }).els}
+      </svg>
+    ) : type === 'wave' ? (
+      <svg viewBox="0 0 280 60" className="w-full h-14">
+        <path d="M10 35 L60 35 L72 14 L84 50 L96 35 L150 35 L162 12 L174 52 L186 35 L235 35 L247 16 L259 48 L270 35" fill="none" stroke={COLORS.arctic} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ) : (
+      <svg viewBox="0 0 280 60" className="w-full h-14">
+        <rect x="20" y="18" width="120" height="22" rx="6" fill={COLORS.arctic} fillOpacity="0.75" />
+        <text x="80" y="33" textAnchor="middle" fill="#080B0F" fontSize="9" fontWeight="800">Muscle Glycogen (~450g)</text>
+        <rect x="148" y="18" width="62" height="22" rx="6" fill={COLORS.lime} fillOpacity="0.85" />
+        <text x="179" y="33" textAnchor="middle" fill="#080B0F" fontSize="8.5" fontWeight="800">Liver</text>
+        <rect x="218" y="18" width="42" height="22" rx="6" fill="#252C35" />
+        <text x="239" y="33" textAnchor="middle" fill="#F5F7FA" fontSize="8">ATP</text>
+      </svg>
+    )}
+  </div>
+);
+
+// Interactive 2D Front & Back Anatomy SVG
+const AnatomySVG = ({ selectedMuscle, onSelectMuscle }) => {
+  const fillFor = (m) => (selectedMuscle === m ? COLORS.arctic : '#182230');
+  const strokeFor = (m) => (selectedMuscle === m ? COLORS.lime : '#334155');
+  return (
+    <div className="flex flex-col sm:flex-row items-center justify-around gap-6 py-2">
+      <div className="flex flex-col items-center">
+        <span className="text-[10px] uppercase tracking-[0.14em] text-[#929CAA] mb-2">Anterior (Front) • 2D SVG</span>
+        <svg viewBox="0 0 180 330" className="w-36 h-64">
+          <circle cx="90" cy="28" r="17" fill="#111821" stroke="#334155" strokeWidth="1.5" />
+          <ellipse cx="52" cy="74" rx="14" ry="11" fill={fillFor('Shoulders')} stroke={strokeFor('Shoulders')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Shoulders')} />
+          <ellipse cx="128" cy="74" rx="14" ry="11" fill={fillFor('Shoulders')} stroke={strokeFor('Shoulders')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Shoulders')} />
+          <path d="M62 64 Q90 60 118 64 L114 100 Q90 106 66 100 Z" fill={fillFor('Chest')} stroke={strokeFor('Chest')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Chest')} />
+          <rect x="70" y="104" width="40" height="56" rx="8" fill={fillFor('Core')} stroke={strokeFor('Core')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Core')} />
+          <rect x="38" y="86" width="16" height="42" rx="7" fill={fillFor('Biceps')} stroke={strokeFor('Biceps')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Biceps')} />
+          <rect x="126" y="86" width="16" height="42" rx="7" fill={fillFor('Biceps')} stroke={strokeFor('Biceps')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Biceps')} />
+          <path d="M64 166 L88 166 L84 238 L66 238 Z" fill={fillFor('Quads')} stroke={strokeFor('Quads')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Quads')} />
+          <path d="M92 166 L116 166 L114 238 L96 238 Z" fill={fillFor('Quads')} stroke={strokeFor('Quads')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Quads')} />
+          <rect x="66" y="244" width="16" height="60" rx="7" fill="#111821" stroke="#334155" strokeWidth="1" />
+          <rect x="98" y="244" width="16" height="60" rx="7" fill="#111821" stroke="#334155" strokeWidth="1" />
+        </svg>
+      </div>
+      <div className="flex flex-col items-center">
+        <span className="text-[10px] uppercase tracking-[0.14em] text-[#929CAA] mb-2">Posterior (Back) • 2D SVG</span>
+        <svg viewBox="0 0 180 330" className="w-36 h-64">
+          <circle cx="90" cy="28" r="17" fill="#111821" stroke="#334155" strokeWidth="1.5" />
+          <ellipse cx="52" cy="74" rx="14" ry="11" fill={fillFor('Shoulders')} stroke={strokeFor('Shoulders')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Shoulders')} />
+          <ellipse cx="128" cy="74" rx="14" ry="11" fill={fillFor('Shoulders')} stroke={strokeFor('Shoulders')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Shoulders')} />
+          <path d="M62 64 L118 64 L108 144 L72 144 Z" fill={fillFor('Back')} stroke={strokeFor('Back')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Back')} />
+          <rect x="38" y="86" width="16" height="42" rx="7" fill={fillFor('Triceps')} stroke={strokeFor('Triceps')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Triceps')} />
+          <rect x="126" y="86" width="16" height="42" rx="7" fill={fillFor('Triceps')} stroke={strokeFor('Triceps')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Triceps')} />
+          <path d="M64 148 L116 148 L118 180 Q90 188 62 180 Z" fill={fillFor('Glutes')} stroke={strokeFor('Glutes')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Glutes')} />
+          <rect x="65" y="186" width="21" height="54" rx="8" fill={fillFor('Hamstrings')} stroke={strokeFor('Hamstrings')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Hamstrings')} />
+          <rect x="94" y="186" width="21" height="54" rx="8" fill={fillFor('Hamstrings')} stroke={strokeFor('Hamstrings')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Hamstrings')} />
+          <rect x="66" y="246" width="17" height="56" rx="8" fill={fillFor('Calves')} stroke={strokeFor('Calves')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Calves')} />
+          <rect x="97" y="246" width="17" height="56" rx="8" fill={fillFor('Calves')} stroke={strokeFor('Calves')} strokeWidth="1.5" className="cursor-pointer" onClick={() => onSelectMuscle('Calves')} />
+        </svg>
+      </div>
+    </div>
+  );
+};
+
+const ChartTooltip = ({ active, payload, label, unit = '' }) => {
+  if (!active || !payload || !payload.length) return null;
+  return (
+    <div className="bg-[#080B0F]/95 backdrop-blur border border-[#252C35] rounded-xl px-3 py-2 shadow-2xl">
+      <p className="text-[11px] text-[#929CAA] mb-1">{label}</p>
+      {payload.map((entry, idx) => (
+        <div key={idx} className="flex items-center justify-between gap-4 text-xs">
+          <span className="flex items-center gap-1.5 text-[#F5F7FA]">
+            <span className="w-2 h-2 rounded-full" style={{ background: entry.color }} />
+            {entry.name}
+          </span>
+          <span className="font-semibold text-[#F5F7FA] tabular-nums">{entry.value}{unit}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// ============================================================================
+// MAIN APPLICATION
+// ============================================================================
+export default function App() {
+  const [appData, setAppData] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.profiles && parsed.activeProfileId) return parsed;
+      }
+    } catch (e) {
+      console.error('Failed to read localStorage:', e);
+    }
+    return createInitialState();
+  });
+
+  const [activeNav, setActiveNav] = useState('overview');
+  const [selectedDate, setSelectedDate] = useState(TODAY_STR);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [confirmModal, setConfirmModal] = useState(null);
+
+  // Profile modals
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [editingProfileId, setEditingProfileId] = useState(null);
+  const [profileForm, setProfileForm] = useState({ name: '', subtitle: '' });
+
+  // Recovery modal
+  const [recoveryModalOpen, setRecoveryModalOpen] = useState(false);
+  const [recForm, setRecForm] = useState({
+    date: TODAY_STR, hrv: '', rhr: '', sleepHours: '', sleepScore: '',
+    vo2max: '', trainingLoad: '', readiness: '', fatigue: '', soreness: '', wellbeing: '',
+    restingKcal: '', activeKcal: '', steps: '', waterMl: '',
+  });
+
+  // Food modal
+  const [foodModalOpen, setFoodModalOpen] = useState(false);
+  const [editingFood, setEditingFood] = useState(null);
+  const [foodForm, setFoodForm] = useState({
+    name: '', brand: '', category: 'General', servingQty: 100, servingUnit: 'g',
+    refQty: 100, cal: '', protein: '', carbs: '', fat: '', fibre: '', sugar: '', sodium: '', notes: '', source: 'Manual Entry',
+  });
+
+  // Workout / Detailed Run modal
+  const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
+  const [editingWorkoutId, setEditingWorkoutId] = useState(null);
+  const [wForm, setWForm] = useState({
+    type: 'Running', runType: 'Easy Run', name: '', date: TODAY_STR, distance: '', durationMin: '',
+    avgHR: '', maxHR: '', elevationGain: '', cadence: '', strideLength: '', gct: '', verticalOsc: '', power: '',
+    z1: '', z2: '', z3: '', z4: '', z5: '', rpe: 5, notes: '', fuelNotes: '',
+  });
+  const [activeRunId, setActiveRunId] = useState(null);
+
+  // Glossary & Calendar states
+  const [activeGlossaryId, setActiveGlossaryId] = useState('vo2max');
+  const [selectedCalDate, setSelectedCalDate] = useState(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    } catch (e) {
+      console.error('Failed to persist localStorage:', e);
+    }
+  }, [appData]);
+
+  const showToast = (msg, type = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const profile = appData.profiles[appData.activeProfileId] || Object.values(appData.profiles)[0];
+
+  const updateProfile = (updater) => {
+    setAppData((prev) => ({
+      ...prev,
+      profiles: {
+        ...prev.profiles,
+        [prev.activeProfileId]: typeof updater === 'function' ? updater(prev.profiles[prev.activeProfileId]) : updater,
+      },
+    }));
+  };
+
+  const switchProfile = (id) => {
+    setAppData((prev) => ({ ...prev, activeProfileId: id }));
+    setActiveRunId(null);
+    showToast(`Switched to ${appData.profiles[id].name}`);
+  };
+
+  const openAddProfile = () => {
+    setEditingProfileId(null);
+    setProfileForm({ name: '', subtitle: 'Family Member' });
+    setProfileModalOpen(true);
+  };
+
+  const openEditProfile = (p) => {
+    setEditingProfileId(p.id);
+    setProfileForm({ name: p.name, subtitle: p.subtitle || '' });
+    setProfileModalOpen(true);
+  };
+
+  const saveProfileModal = (e) => {
+    e.preventDefault();
+    if (!profileForm.name.trim()) return;
+    if (editingProfileId) {
+      setAppData((prev) => ({
+        ...prev,
+        profiles: {
+          ...prev.profiles,
+          [editingProfileId]: { ...prev.profiles[editingProfileId], name: profileForm.name.trim(), subtitle: profileForm.subtitle.trim() },
+        },
+      }));
+      showToast('Profile updated.');
+    } else {
+      const id = uid('prof');
+      setAppData((prev) => ({
+        ...prev,
+        activeProfileId: id,
+        profiles: { ...prev.profiles, [id]: createCleanProfile(id, profileForm.name.trim(), profileForm.subtitle.trim() || 'Family Member') },
+      }));
+      showToast(`Created clean-slate profile: ${profileForm.name.trim()}`);
+    }
+    setProfileModalOpen(false);
+  };
+
+  const openGlossaryTerm = (termId) => {
+    setActiveGlossaryId(termId);
+    setActiveNav('glossary');
+  };
+
+  // Daily computed values
+  const dayMeals = useMemo(() => (profile.meals || []).filter((m) => m.date === selectedDate), [profile.meals, selectedDate]);
+  const dayMacros = useMemo(() => dayMeals.reduce((acc, m) => ({
+    cal: acc.cal + (+m.cal || 0), protein: acc.protein + (+m.protein || 0),
+    carbs: acc.carbs + (+m.carbs || 0), fat: acc.fat + (+m.fat || 0),
+    fibre: acc.fibre + (+m.fibre || 0), sugar: acc.sugar + (+m.sugar || 0),
+  }), { cal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, sugar: 0 }), [dayMeals]);
+
+  const dayRecovery = useMemo(() => (profile.recovery || []).find((r) => r.date === selectedDate) || null, [profile.recovery, selectedDate]);
+  const restingKcal = dayRecovery?.restingKcal || 0;
+  const activeKcal = dayRecovery?.activeKcal || 0;
+  const totalBurned = restingKcal + activeKcal;
+  const netBalance = totalBurned > 0 ? dayMacros.cal - totalBurned : null;
+
+  const openRecoveryForDate = (date = selectedDate) => {
+    const ex = (profile.recovery || []).find((r) => r.date === date);
+    setRecForm({
+      date,
+      hrv: ex?.hrv ?? '', rhr: ex?.rhr ?? '', sleepHours: ex?.sleepHours ?? '', sleepScore: ex?.sleepScore ?? '',
+      vo2max: ex?.vo2max ?? '', trainingLoad: ex?.trainingLoad ?? '', readiness: ex?.readiness ?? '',
+      fatigue: ex?.fatigue ?? '', soreness: ex?.soreness ?? '', wellbeing: ex?.wellbeing ?? '',
+      restingKcal: ex?.restingKcal ?? '', activeKcal: ex?.activeKcal ?? '', steps: ex?.steps ?? '', waterMl: ex?.waterMl ?? '',
+    });
+    setRecoveryModalOpen(true);
+  };
+
+  const saveRecoveryEntry = (e) => {
+    e.preventDefault();
+    const entry = {
+      id: uid('rec'), date: recForm.date,
+      hrv: recForm.hrv !== '' ? +recForm.hrv : null,
+      rhr: recForm.rhr !== '' ? +recForm.rhr : null,
+      sleepHours: recForm.sleepHours !== '' ? +recForm.sleepHours : null,
+      sleepScore: recForm.sleepScore !== '' ? +recForm.sleepScore : null,
+      vo2max: recForm.vo2max !== '' ? +recForm.vo2max : null,
+      trainingLoad: recForm.trainingLoad !== '' ? +recForm.trainingLoad : null,
+      readiness: recForm.readiness !== '' ? +recForm.readiness : null,
+      fatigue: recForm.fatigue !== '' ? +recForm.fatigue : null,
+      soreness: recForm.soreness !== '' ? +recForm.soreness : null,
+      wellbeing: recForm.wellbeing !== '' ? +recForm.wellbeing : null,
+      restingKcal: recForm.restingKcal !== '' ? +recForm.restingKcal : 0,
+      activeKcal: recForm.activeKcal !== '' ? +recForm.activeKcal : 0,
+      steps: recForm.steps !== '' ? +recForm.steps : null,
+      waterMl: recForm.waterMl !== '' ? +recForm.waterMl : 0,
+      source: 'Manual Entry',
+    };
+    updateProfile((p) => {
+      const rest = (p.recovery || []).filter((r) => r.date !== entry.date);
+      return { ...p, recovery: [...rest, entry].sort((a, b) => a.date.localeCompare(b.date)) };
+    });
+    setRecoveryModalOpen(false);
+    showToast(`Saved recovery telemetry for ${entry.date}.`);
+  };
+
+  const addWater = (ml) => {
+    updateProfile((p) => {
+      const existing = (p.recovery || []).find((r) => r.date === selectedDate);
+      const updated = existing
+        ? { ...existing, waterMl: Math.max(0, (existing.waterMl || 0) + ml) }
+        : { id: uid('rec'), date: selectedDate, waterMl: Math.max(0, ml), restingKcal: 0, activeKcal: 0 };
+      const rest = (p.recovery || []).filter((r) => r.date !== selectedDate);
+      return { ...p, recovery: [...rest, updated].sort((a, b) => a.date.localeCompare(b.date)) };
+    });
+    showToast(`+${ml} ml water logged`);
+  };
+
+  const NAV_ITEMS = [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'nutrition', label: 'Nutrition', icon: Utensils },
+    { id: 'training', label: 'Training', icon: Activity },
+    { id: 'recovery', label: 'Recovery', icon: HeartPulse },
+    { id: 'performance', label: 'Performance', icon: TrendingUp },
+    { id: 'medication', label: 'Medication', icon: Pill },
+    { id: 'medical', label: 'Medical Records', icon: FileHeart },
+    { id: 'exercises', label: 'Exercise Library', icon: Dumbbell },
+    { id: 'glossary', label: 'Science Glossary', icon: BookOpen },
+    { id: 'lifestyle', label: 'Lifestyle', icon: Sun },
+    { id: 'calendar', label: 'Full-Year Calendar', icon: CalendarIcon },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+    { id: 'settings', label: 'Settings', icon: Settings },
+  ];
+
+  // ============================================================================
+  // 1. OVERVIEW DASHBOARD (GARMIN/WHOOP HERO TRIO + HEALTHIFYME DAILY STRIP)
+  // ============================================================================
+  const renderOverview = () => {
+    const recTrend = [...(profile.recovery || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const energySeries = recTrend.map((r) => ({
+      date: formatDateShort(r.date),
+      Intake: Math.round((profile.meals || []).filter((m) => m.date === r.date).reduce((s, x) => s + (+x.cal || 0), 0)),
+      Burned: (r.restingKcal || 0) + (r.activeKcal || 0),
+    }));
+    const macroPie = [
+      { name: 'Protein', value: Math.round(dayMacros.protein * 4), color: COLORS.arctic },
+      { name: 'Carbs', value: Math.round(dayMacros.carbs * 4), color: COLORS.lime },
+      { name: 'Fat', value: Math.round(dayMacros.fat * 9), color: '#64748b' },
+    ].filter((x) => x.value > 0);
+
+    const runWeek = Array.from({ length: 7 }, (_, i) => {
+      const d = getPastDate(6 - i);
+      const km = (profile.workouts || []).filter((w) => w.date === d).reduce((s, w) => s + (+w.distance || 0), 0);
+      return { day: formatDateShort(d), km: +km.toFixed(1) };
+    });
+    const hasWeeklyRunData = runWeek.some((x) => x.km > 0);
+
+    const heatmapWeeks = 52;
+    const activeDates = new Set([...(profile.workouts || []).map((w) => w.date), ...(profile.meals || []).map((m) => m.date)]);
+
+    const restPct = totalBurned > 0 ? Math.round((restingKcal / totalBurned) * 100) : 0;
+    const activePct = totalBurned > 0 ? 100 - restPct : 0;
+
+    return (
+      <div className="space-y-6">
+        {/* Top Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-2xl font-bold tracking-tight text-[#F5F7FA]">Overview</h1>
+              <Badge color={profile.isSample ? 'amber' : 'blue'}>{profile.isSample ? 'SAMPLE PREVIEW' : 'CLEAN SLATE'}</Badge>
+            </div>
+            <p className="text-xs text-[#929CAA] mt-0.5 uppercase tracking-[0.14em]">
+              Garmin × HealthifyMe Telemetry • <span className="text-[#F5F7FA] font-semibold">{profile.name}</span>
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 bg-[#111821] border border-[#252C35] rounded-xl p-1">
+              <button onClick={() => { const d = new Date(selectedDate + 'T00:00:00'); d.setDate(d.getDate() - 1); setSelectedDate(d.toISOString().split('T')[0]); }} className="p-1.5 rounded-lg hover:bg-[#252C35] text-[#929CAA]"><ChevronLeft className="w-3.5 h-3.5" /></button>
+              <input type="date" value={selectedDate} onChange={(e) => e.target.value && setSelectedDate(e.target.value)} className="bg-transparent text-xs font-medium text-[#F5F7FA] px-1.5 focus:outline-none tabular-nums" />
+              <button onClick={() => { const d = new Date(selectedDate + 'T00:00:00'); d.setDate(d.getDate() + 1); setSelectedDate(d.toISOString().split('T')[0]); }} className="p-1.5 rounded-lg hover:bg-[#252C35] text-[#929CAA]"><ChevronRight className="w-3.5 h-3.5" /></button>
+            </div>
+            <Button size="sm" onClick={() => openRecoveryForDate(selectedDate)}>
+              <Plus className="w-3.5 h-3.5" /> Log Recovery
+            </Button>
+          </div>
+        </div>
+
+        {/* GARMIN / WHOOP HERO TRIO */}
+        <Card glow className="p-5 sm:p-7">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 items-center justify-items-center">
+            <RadialGauge
+              value={dayRecovery?.readiness ?? null}
+              max={100} size={144} stroke={11} color={COLORS.lime}
+              label="Recovery / Body Battery"
+              sublabel={dayRecovery?.readiness ? 'Recorded' : 'Tap to log'}
+              onClick={() => openRecoveryForDate(selectedDate)}
+            />
+            <RadialGauge
+              value={dayMacros.cal > 0 ? Math.round(dayMacros.cal) : null}
+              max={profile.goals.calories} size={144} stroke={11} color={COLORS.arctic}
+              label="Calorie Intake"
+              sublabel={`${Math.round(dayMacros.cal)} / ${profile.goals.calories} kcal`}
+              unit="kcal"
+              onClick={() => setActiveNav('nutrition')}
+            />
+            <RadialGauge
+              value={dayRecovery?.vo2max ?? null}
+              max={70} size={144} stroke={11} color={COLORS.arctic}
+              label="VO₂ Max"
+              sublabel={dayRecovery?.vo2max ? 'mL/kg/min' : 'Tap to log'}
+              unit="val"
+              onClick={() => openGlossaryTerm('vo2max')}
+            />
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-[#252C35]">
+            {[
+              { label: 'HRV (RMSSD)', val: dayRecovery?.hrv ? `${dayRecovery.hrv} ms` : '—', color: 'text-[#56C8F5]', onClick: () => openGlossaryTerm('hrv') },
+              { label: 'Resting HR', val: dayRecovery?.rhr ? `${dayRecovery.rhr} bpm` : '—', color: 'text-[#C5F36A]', onClick: () => openGlossaryTerm('rhr') },
+              { label: 'Training Load', val: dayRecovery?.trainingLoad ? `${dayRecovery.trainingLoad} AU` : '—', color: 'text-[#56C8F5]', onClick: () => openGlossaryTerm('training_load') },
+              { label: 'Net Energy Balance', val: netBalance !== null ? `${netBalance > 0 ? '+' : ''}${Math.round(netBalance)} kcal` : '—', color: 'text-[#F5F7FA]', onClick: () => openGlossaryTerm('tdee') },
+            ].map((m) => (
+              <button key={m.label} onClick={m.onClick} className="text-left p-3 rounded-xl bg-[#080B0F] border border-[#252C35] hover:border-[#56C8F5]/60 transition-all">
+                <span className="text-[10px] uppercase tracking-[0.14em] text-[#929CAA] block">{m.label}</span>
+                <span className={`text-lg font-bold tabular-nums mt-0.5 block ${m.color}`}>{m.val}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+
+        {/* HEALTHIFYME DAILY STRIP */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          {/* Interactive Hydration Wave Tank */}
+          <Card className="flex flex-col items-center justify-between gap-2">
+            <div className="w-full flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#F5F7FA] flex items-center gap-1.5"><Droplets className="w-3.5 h-3.5 text-[#56C8F5]" /> Hydration</span>
+              <span className="text-[10px] text-[#929CAA]">{selectedDate}</span>
+            </div>
+            <HydrationTank currentMl={dayRecovery?.waterMl || 0} targetMl={profile.goals.waterMl} />
+            <div className="flex gap-2 w-full">
+              <Button size="sm" variant="secondary" className="flex-1" onClick={() => addWater(250)}>+250ml</Button>
+              <Button size="sm" variant="secondary" className="flex-1" onClick={() => addWater(500)}>+500ml</Button>
+            </div>
+          </Card>
+
+          {/* Daily Steps Radial Arc */}
+          <Card className="flex flex-col items-center justify-between">
+            <div className="w-full flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#F5F7FA] flex items-center gap-1.5"><Footprints className="w-3.5 h-3.5 text-[#C5F36A]" /> Daily Steps</span>
+              <button onClick={() => openRecoveryForDate(selectedDate)} className="text-[10px] text-[#56C8F5] hover:underline">Log</button>
+            </div>
+            <RadialGauge
+              value={dayRecovery?.steps ?? null}
+              max={profile.goals.steps}
+              size={112} stroke={9} color={COLORS.lime}
+              sublabel={`/ ${profile.goals.steps.toLocaleString()}`}
+              unit="steps"
+              onClick={() => openRecoveryForDate(selectedDate)}
+            />
+            <span className="text-[11px] text-[#929CAA] tabular-nums">{dayRecovery?.steps ? `${dayRecovery.steps.toLocaleString()} steps today` : 'No steps logged yet'}</span>
+          </Card>
+
+          {/* Micro Macro Rings */}
+          <Card className="flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-[#F5F7FA]">Daily Macros</span>
+              <button onClick={() => setActiveNav('nutrition')} className="text-[10px] text-[#56C8F5] hover:underline">Open Nutrition</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 justify-items-center">
+              <RadialGauge value={dayMacros.protein > 0 ? Math.round(dayMacros.protein) : null} max={profile.goals.protein} size={74} stroke={6} color={COLORS.arctic} label="Protein" sublabel={`${Math.round(dayMacros.protein)}g`} unit="g" onClick={() => openGlossaryTerm('protein_synthesis')} />
+              <RadialGauge value={dayMacros.carbs > 0 ? Math.round(dayMacros.carbs) : null} max={profile.goals.carbs} size={74} stroke={6} color={COLORS.lime} label="Carbs" sublabel={`${Math.round(dayMacros.carbs)}g`} unit="g" onClick={() => openGlossaryTerm('glycogen')} />
+              <RadialGauge value={dayMacros.fat > 0 ? Math.round(dayMacros.fat) : null} max={profile.goals.fat} size={74} stroke={6} color="#64748b" label="Fat" sublabel={`${Math.round(dayMacros.fat)}g`} unit="g" />
+              <RadialGauge value={dayMacros.fibre > 0 ? Math.round(dayMacros.fibre) : null} max={profile.goals.fibre} size={74} stroke={6} color={COLORS.lime} label="Fibre" sublabel={`${Math.round(dayMacros.fibre)}g`} unit="g" />
+            </div>
+          </Card>
+
+          {/* Resting vs Active Calorie Burn Split Bar */}
+          <Card className="flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#F5F7FA] flex items-center gap-1.5"><Flame className="w-3.5 h-3.5 text-[#56C8F5]" /> Energy Expenditure</span>
+              <Badge color="grey">Est.</Badge>
+            </div>
+            <div className="my-3 space-y-2">
+              <div className="flex justify-between text-xs tabular-nums">
+                <span className="text-[#929CAA]">Total Burned</span>
+                <span className="font-bold text-[#F5F7FA]">{totalBurned > 0 ? `${totalBurned} kcal` : '—'}</span>
+              </div>
+              <div className="w-full h-3.5 rounded-full bg-[#080B0F] border border-[#252C35] overflow-hidden flex">
+                {totalBurned > 0 ? (
+                  <>
+                    <div style={{ width: `${restPct}%` }} className="bg-[#56C8F5] h-full transition-all duration-500" title={`Resting: ${restingKcal} kcal`} />
+                    <div style={{ width: `${activePct}%` }} className="bg-[#C5F36A] h-full transition-all duration-500" title={`Active: ${activeKcal} kcal`} />
+                  </>
+                ) : (
+                  <div className="w-full h-full bg-[#18202c]" />
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums pt-1">
+                <div className="p-2 rounded-lg bg-[#080B0F] border border-[#252C35]">
+                  <span className="flex items-center gap-1 text-[#929CAA]"><span className="w-2 h-2 rounded-full bg-[#56C8F5]" /> Resting</span>
+                  <span className="font-bold text-[#F5F7FA] block mt-0.5">{restingKcal > 0 ? `${restingKcal} kcal` : '—'}</span>
+                </div>
+                <div className="p-2 rounded-lg bg-[#080B0F] border border-[#252C35]">
+                  <span className="flex items-center gap-1 text-[#929CAA]"><span className="w-2 h-2 rounded-full bg-[#C5F36A]" /> Active</span>
+                  <span className="font-bold text-[#F5F7FA] block mt-0.5">{activeKcal > 0 ? `${activeKcal} kcal` : '—'}</span>
+                </div>
+              </div>
+            </div>
+            <Button size="sm" variant="secondary" onClick={() => openRecoveryForDate(selectedDate)}>Update Expenditure</Button>
+          </Card>
+        </div>
+
+        {/* Energy Balance Area Chart & Macro Donut */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <Card className="lg:col-span-2">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[#F5F7FA]">Calorie Intake vs Expenditure</h3>
+                <p className="text-xs text-[#929CAA]">Real stored logs only • Zero fabricated numbers</p>
+              </div>
+              <Badge color="blue">kcal</Badge>
+            </div>
+            {energySeries.length > 0 ? (
+              <div className="h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={energySeries}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#252C35" vertical={false} />
+                    <XAxis dataKey="date" stroke="#929CAA" fontSize={11} />
+                    <YAxis stroke="#929CAA" fontSize={11} />
+                    <Tooltip content={<ChartTooltip unit=" kcal" />} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Area type="monotone" dataKey="Intake" stroke={COLORS.arctic} fill={COLORS.arctic} fillOpacity={0.22} strokeWidth={2} />
+                    <Area type="monotone" dataKey="Burned" stroke={COLORS.lime} fill={COLORS.lime} fillOpacity={0.18} strokeWidth={2} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <EmptyTrendGraphic type="line" title="Awaiting Energy Telemetry" subtitle="Log your first meal or recovery expenditure to render this chart." ctaLabel="Log Recovery" onCta={() => openRecoveryForDate(selectedDate)} />
+            )}
+          </Card>
+
+          <Card>
+            <h3 className="text-sm font-semibold text-[#F5F7FA] mb-1">Macro Distribution</h3>
+            <p className="text-xs text-[#929CAA] mb-3">{selectedDate} • kcal share</p>
+            {macroPie.length > 0 ? (
+              <div className="h-48">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={macroPie} dataKey="value" innerRadius={48} outerRadius={70} paddingAngle={4}>
+                      {macroPie.map((entry, idx) => <Cell key={idx} fill={entry.color} stroke="none" />)}
+                    </Pie>
+                    <Tooltip content={<ChartTooltip unit=" kcal" />} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <EmptyTrendGraphic type="donut" title="No Macros Yet" subtitle="Log meals in Nutrition to populate macro share." ctaLabel="Open Nutrition" onCta={() => setActiveNav('nutrition')} />
+            )}
+          </Card>
+        </div>
+
+        {/* Weekly Activity + 52-Week Heatmap + Recent Workout Timeline */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <Card>
+            <h3 className="text-sm font-semibold text-[#F5F7FA] mb-1">Weekly Activity Distance</h3>
+            <p className="text-xs text-[#929CAA] mb-3">Last 7 days ({profile.prefs.distanceUnit})</p>
+            {hasWeeklyRunData ? (
+              <div className="h-44">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={runWeek}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#252C35" vertical={false} />
+                    <XAxis dataKey="day" stroke="#929CAA" fontSize={10} />
+                    <YAxis stroke="#929CAA" fontSize={10} />
+                    <Tooltip content={<ChartTooltip unit={` ${profile.prefs.distanceUnit}`} />} />
+                    <Bar dataKey="km" fill={COLORS.arctic} radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <EmptyTrendGraphic type="bar" title="No Activity Logged" subtitle="Log your first run or ride to populate weekly bars." ctaLabel="Log Workout" onCta={() => { setEditingWorkoutId(null); setWorkoutModalOpen(true); }} />
+            )}
+          </Card>
+
+          <Card>
+            <h3 className="text-sm font-semibold text-[#F5F7FA] mb-1">52-Week Activity Heatmap</h3>
+            <p className="text-xs text-[#929CAA] mb-3">Live consistency density matrix</p>
+            <div className="grid grid-flow-col grid-rows-7 gap-1 overflow-x-auto py-2">
+              {Array.from({ length: heatmapWeeks * 7 }, (_, idx) => {
+                const d = getPastDate((heatmapWeeks * 7 - 1) - idx);
+                const active = activeDates.has(d);
+                return <div key={idx} title={d} onClick={() => { setSelectedDate(d); }} className={`w-2.5 h-2.5 rounded-[2px] cursor-pointer ${active ? 'bg-[#C5F36A]' : 'bg-[#18202c]'}`} />;
+              })}
+            </div>
+            <div className="flex items-center justify-between text-[10px] text-[#929CAA] mt-3">
+              <span>52 weeks ago</span>
+              <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-[2px] bg-[#18202c]" />Empty <span className="w-2 h-2 rounded-[2px] bg-[#C5F36A]" />Logged</span>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-[#F5F7FA]">Recent Workout Timeline</h3>
+              <button onClick={() => { setEditingWorkoutId(null); setWorkoutModalOpen(true); }} className="text-xs text-[#56C8F5] hover:underline">+ Add</button>
+            </div>
+            {(profile.workouts || []).length > 0 ? (
+              <div className="space-y-2">
+                {profile.workouts.slice(0, 4).map((w) => (
+                  <div key={w.id} onClick={() => { setActiveRunId(w.id); setActiveNav('training'); }} className="p-2.5 rounded-xl bg-[#080B0F] border border-[#252C35] hover:border-[#56C8F5]/60 cursor-pointer flex justify-between items-center">
+                    <div>
+                      <div className="text-xs font-semibold text-[#F5F7FA]">{w.name}</div>
+                      <div className="text-[10px] text-[#929CAA]">{w.type} • {formatDateShort(w.date)}</div>
+                    </div>
+                    <span className="text-xs font-bold text-[#56C8F5] tabular-nums">{w.distance > 0 ? `${w.distance} ${profile.prefs.distanceUnit}` : formatDuration(w.duration)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyTrendGraphic type="line" title="Timeline Empty" subtitle="Saved workouts appear here chronologically." ctaLabel="Log Workout" onCta={() => { setEditingWorkoutId(null); setWorkoutModalOpen(true); }} />
+            )}
+          </Card>
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================================================
+  // 2. NUTRITION
+  // ============================================================================
+  const [foodSearch, setFoodSearch] = useState('');
+  const [mealCat, setMealCat] = useState('Breakfast');
+  const [logQtyMap, setLogQtyMap] = useState({});
+
+  const openEditFood = (f) => {
+    setEditingFood(f);
+    setFoodForm({ ...f });
+    setFoodModalOpen(true);
+  };
+
+  const saveFood = (e) => {
+    e.preventDefault();
+    if (!foodForm.name.trim()) return;
+    const payload = {
+      ...foodForm,
+      id: editingFood ? editingFood.id : uid('food'),
+      cal: +foodForm.cal || 0, protein: +foodForm.protein || 0, carbs: +foodForm.carbs || 0,
+      fat: +foodForm.fat || 0, fibre: +foodForm.fibre || 0, sugar: +foodForm.sugar || 0,
+      sodium: +foodForm.sodium || 0, refQty: +foodForm.refQty || 100, servingQty: +foodForm.servingQty || 100,
+    };
+    updateProfile((p) => ({
+      ...p,
+      foods: editingFood ? p.foods.map((f) => (f.id === editingFood.id ? payload : f)) : [payload, ...(p.foods || [])],
+    }));
+    setFoodModalOpen(false);
+    setEditingFood(null);
+    showToast(editingFood ? 'Food updated.' : 'Food saved to database.');
+  };
+
+  const logFoodToMeal = (food) => {
+    const qty = +(logQtyMap[food.id] ?? food.servingQty) || food.servingQty;
+    const factor = qty / (food.refQty || 100);
+    const entry = {
+      id: uid('meal'), date: selectedDate, category: mealCat, foodId: food.id, foodName: food.name, qty, unit: food.servingUnit,
+      cal: +(food.cal * factor).toFixed(1), protein: +(food.protein * factor).toFixed(1),
+      carbs: +(food.carbs * factor).toFixed(1), fat: +(food.fat * factor).toFixed(1),
+      fibre: +((food.fibre || 0) * factor).toFixed(1), sugar: +((food.sugar || 0) * factor).toFixed(1),
+    };
+    updateProfile((p) => ({ ...p, meals: [entry, ...(p.meals || [])] }));
+    showToast(`Logged ${qty}${food.servingUnit} ${food.name} to ${mealCat}`);
+  };
+
+  const renderNutrition = () => {
+    const filteredFoods = (profile.foods || []).filter((f) => f.name.toLowerCase().includes(foodSearch.toLowerCase()) || (f.brand || '').toLowerCase().includes(foodSearch.toLowerCase()));
+    const mealDist = ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Custom'].map((cat) => ({
+      name: cat,
+      kcal: Math.round(dayMeals.filter((m) => m.category === cat).reduce((s, m) => s + (+m.cal || 0), 0)),
+    })).filter((x) => x.kcal > 0);
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#F5F7FA]">Nutrition</h1>
+            <p className="text-xs text-[#929CAA]">Macro rings, hydration wave tank, searchable food database & meal logger</p>
+          </div>
+          <Button onClick={() => { setEditingFood(null); setFoodForm({ name: '', brand: '', category: 'General', servingQty: 100, servingUnit: 'g', refQty: 100, cal: '', protein: '', carbs: '', fat: '', fibre: '', sugar: '', sodium: '', notes: '', source: 'Manual Entry' }); setFoodModalOpen(true); }}>
+            <Plus className="w-3.5 h-3.5" /> Add Food
+          </Button>
+        </div>
+
+        <Card>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center justify-items-center">
+            <RadialGauge value={dayMacros.cal > 0 ? Math.round(dayMacros.cal) : null} max={profile.goals.calories} size={96} stroke={8} color={COLORS.arctic} label="Calories" sublabel={`/${profile.goals.calories}`} unit="kcal" />
+            <RadialGauge value={dayMacros.protein > 0 ? Math.round(dayMacros.protein) : null} max={profile.goals.protein} size={96} stroke={8} color={COLORS.arctic} label="Protein" sublabel={`/${profile.goals.protein}g`} unit="g" onClick={() => openGlossaryTerm('protein_synthesis')} />
+            <RadialGauge value={dayMacros.carbs > 0 ? Math.round(dayMacros.carbs) : null} max={profile.goals.carbs} size={96} stroke={8} color={COLORS.lime} label="Carbs" sublabel={`/${profile.goals.carbs}g`} unit="g" onClick={() => openGlossaryTerm('glycogen')} />
+            <RadialGauge value={dayMacros.fat > 0 ? Math.round(dayMacros.fat) : null} max={profile.goals.fat} size={96} stroke={8} color="#64748b" label="Fat" sublabel={`/${profile.goals.fat}g`} unit="g" />
+            <RadialGauge value={dayMacros.fibre > 0 ? Math.round(dayMacros.fibre) : null} max={profile.goals.fibre} size={96} stroke={8} color={COLORS.lime} label="Fibre" sublabel={`/${profile.goals.fibre}g`} unit="g" />
+            <div className="flex flex-col items-center gap-1">
+              <HydrationTank currentMl={dayRecovery?.waterMl || 0} targetMl={profile.goals.waterMl} />
+              <div className="flex gap-1">
+                <Button size="sm" variant="secondary" onClick={() => addWater(250)}>+250ml</Button>
+                <Button size="sm" variant="secondary" onClick={() => addWater(500)}>+500ml</Button>
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        {mealDist.length > 0 && (
+          <Card>
+            <h3 className="text-sm font-semibold text-[#F5F7FA] mb-2">Meal Calorie Distribution ({selectedDate})</h3>
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={mealDist}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#252C35" vertical={false} />
+                  <XAxis dataKey="name" stroke="#929CAA" fontSize={11} />
+                  <YAxis stroke="#929CAA" fontSize={11} />
+                  <Tooltip content={<ChartTooltip unit=" kcal" />} />
+                  <Bar dataKey="kcal" fill={COLORS.lime} radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Card className="space-y-3">
+            <h3 className="text-sm font-semibold text-[#F5F7FA]">Meal Log ({selectedDate})</h3>
+            {dayMeals.length > 0 ? dayMeals.map((m) => (
+              <div key={m.id} className="p-2.5 rounded-xl bg-[#080B0F] border border-[#252C35] flex justify-between items-center text-xs">
+                <div>
+                  <span className="font-semibold text-[#F5F7FA]">{m.foodName}</span>
+                  <span className="text-[#929CAA] ml-2">{m.category} • {m.qty}{m.unit}</span>
+                  <div className="text-[10px] text-[#929CAA] tabular-nums">P:{m.protein}g • C:{m.carbs}g • F:{m.fat}g</div>
+                </div>
+                <div className="flex items-center gap-3 tabular-nums">
+                  <span className="text-[#56C8F5] font-semibold">{Math.round(m.cal)} kcal</span>
+                  <button onClick={() => updateProfile((p) => ({ ...p, meals: p.meals.filter((x) => x.id !== m.id) }))} className="text-[#929CAA] hover:text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+              </div>
+            )) : <EmptyTrendGraphic type="bar" title="No Meals Logged Today" subtitle="Add a food to your database, then log it to Breakfast, Lunch, Dinner, Snacks, or Custom." />}
+          </Card>
+
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[#F5F7FA]">Food Database ({filteredFoods.length})</h3>
+              <select value={mealCat} onChange={(e) => setMealCat(e.target.value)} className="bg-[#080B0F] border border-[#252C35] rounded-lg px-2 py-1 text-xs text-[#F5F7FA]">
+                {['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Custom'].map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </div>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#929CAA] absolute left-3 top-2.5" />
+              <input value={foodSearch} onChange={(e) => setFoodSearch(e.target.value)} placeholder="Search food database..." className="w-full bg-[#080B0F] border border-[#252C35] rounded-xl pl-8 pr-3 py-2 text-xs text-[#F5F7FA]" />
+            </div>
+            {filteredFoods.length > 0 ? filteredFoods.map((f) => (
+              <div key={f.id} className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35] flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#F5F7FA] truncate">{f.name} {f.brand ? <span className="text-[#929CAA] font-normal">({f.brand})</span> : ''}</div>
+                  <div className="text-[11px] text-[#929CAA] tabular-nums">{f.cal} kcal • P:{f.protein}g C:{f.carbs}g F:{f.fat}g (per {f.refQty}{f.servingUnit})</div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <input type="number" value={logQtyMap[f.id] ?? f.servingQty} onChange={(e) => setLogQtyMap({ ...logQtyMap, [f.id]: e.target.value })} className="w-14 bg-[#111821] border border-[#252C35] rounded-lg px-1.5 py-1 text-center tabular-nums" />
+                  <Button size="sm" onClick={() => logFoodToMeal(f)}>Log</Button>
+                  <button onClick={() => openEditFood(f)} className="p-1.5 text-[#929CAA] hover:text-[#56C8F5]"><Edit2 className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => updateProfile((p) => ({ ...p, foods: p.foods.filter((x) => x.id !== f.id) }))} className="p-1.5 text-[#929CAA] hover:text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+              </div>
+            )) : <EmptyTrendGraphic type="donut" title="Database Clean & Empty" subtitle="Click 'Add Food' above to save your real everyday foods." ctaLabel="Add First Food" onCta={() => setFoodModalOpen(true)} />}
+          </Card>
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================================================
+  // 3. TRAINING & DETAILED RUNNING LOG + PLANNER
+  // ============================================================================
+  const [planTitle, setPlanTitle] = useState('');
+  const [planDate, setPlanDate] = useState(TODAY_STR);
+
+  const openEditWorkout = (w) => {
+    setEditingWorkoutId(w.id);
+    setWForm({
+      type: w.type || 'Running', runType: w.runType || 'Easy Run', name: w.name || '', date: w.date || TODAY_STR,
+      distance: w.distance ?? '', durationMin: w.duration ? (w.duration / 60).toFixed(1) : '',
+      avgHR: w.avgHR ?? '', maxHR: w.maxHR ?? '', elevationGain: w.elevationGain ?? '',
+      cadence: w.cadence ?? '', strideLength: w.strideLength ?? '', gct: w.gct ?? '',
+      verticalOsc: w.verticalOsc ?? '', power: w.power ?? '',
+      z1: w.z1 ?? '', z2: w.z2 ?? '', z3: w.z3 ?? '', z4: w.z4 ?? '', z5: w.z5 ?? '',
+      rpe: w.rpe ?? 5, notes: w.notes ?? '', fuelNotes: w.fuelNotes ?? '',
+    });
+    setWorkoutModalOpen(true);
+  };
+
+  const saveWorkout = (e) => {
+    e.preventDefault();
+    const durSec = Math.round((+wForm.durationMin || 0) * 60);
+    const payload = {
+      id: editingWorkoutId || uid('wk'),
+      date: wForm.date, type: wForm.type, runType: wForm.runType,
+      name: wForm.name.trim() || `${wForm.type} Session`,
+      distance: +wForm.distance || 0, duration: durSec,
+      avgHR: wForm.avgHR !== '' ? +wForm.avgHR : null, maxHR: wForm.maxHR !== '' ? +wForm.maxHR : null,
+      elevationGain: wForm.elevationGain !== '' ? +wForm.elevationGain : null,
+      cadence: wForm.cadence !== '' ? +wForm.cadence : null,
+      strideLength: wForm.strideLength !== '' ? +wForm.strideLength : null,
+      gct: wForm.gct !== '' ? +wForm.gct : null,
+      verticalOsc: wForm.verticalOsc !== '' ? +wForm.verticalOsc : null,
+      power: wForm.power !== '' ? +wForm.power : null,
+      z1: +wForm.z1 || 0, z2: +wForm.z2 || 0, z3: +wForm.z3 || 0, z4: +wForm.z4 || 0, z5: +wForm.z5 || 0,
+      rpe: wForm.rpe !== '' ? +wForm.rpe : null,
+      notes: wForm.notes, fuelNotes: wForm.fuelNotes, source: 'Manual Entry',
+      splits: editingWorkoutId ? ((profile.workouts.find((x) => x.id === editingWorkoutId)?.splits) || []) : [],
+    };
+    updateProfile((p) => ({
+      ...p,
+      workouts: editingWorkoutId ? p.workouts.map((x) => (x.id === editingWorkoutId ? payload : x)) : [payload, ...(p.workouts || [])],
+    }));
+    setWorkoutModalOpen(false);
+    setEditingWorkoutId(null);
+    setActiveRunId(payload.id);
+    showToast(editingWorkoutId ? 'Workout updated.' : 'Workout logged.');
+  };
+
+  const renderTraining = () => {
+    const selectedRun = (profile.workouts || []).find((w) => w.id === activeRunId);
+    if (selectedRun) {
+      const zones = [
+        { name: 'Z1', min: Math.round((selectedRun.z1 || 0) / 60) },
+        { name: 'Z2', min: Math.round((selectedRun.z2 || 0) / 60) },
+        { name: 'Z3', min: Math.round((selectedRun.z3 || 0) / 60) },
+        { name: 'Z4', min: Math.round((selectedRun.z4 || 0) / 60) },
+        { name: 'Z5', min: Math.round((selectedRun.z5 || 0) / 60) },
+      ].filter((z) => z.min > 0);
+      return (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <button onClick={() => setActiveRunId(null)} className="inline-flex items-center gap-1 text-xs text-[#56C8F5] hover:underline"><ChevronLeft className="w-4 h-4" /> Back to Training</button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="secondary" onClick={() => openEditWorkout(selectedRun)}><Edit2 className="w-3.5 h-3.5" /> Edit</Button>
+              <Button size="sm" variant="danger" onClick={() => setConfirmModal({ title: 'Delete Workout?', message: 'Permanently delete this workout record?', onConfirm: () => { updateProfile((p) => ({ ...p, workouts: p.workouts.filter((x) => x.id !== selectedRun.id) })); setActiveRunId(null); setConfirmModal(null); showToast('Workout deleted.'); } })}><Trash2 className="w-3.5 h-3.5" /> Delete</Button>
+            </div>
+          </div>
+          <Card glow>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <Badge color="blue">{selectedRun.runType || selectedRun.type}</Badge>
+                <h2 className="text-2xl font-bold text-[#F5F7FA] mt-2">{selectedRun.name}</h2>
+                <p className="text-xs text-[#929CAA]">{selectedRun.date} • {selectedRun.source}</p>
+              </div>
+              {selectedRun.rpe && <RadialGauge value={selectedRun.rpe} max={10} size={88} stroke={7} color={COLORS.lime} label="RPE" unit="rpe" />}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]"><span className="text-[10px] text-[#929CAA]">Distance</span><div className="text-xl font-bold tabular-nums">{selectedRun.distance || '—'} {profile.prefs.distanceUnit}</div></div>
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]"><span className="text-[10px] text-[#929CAA]">Duration</span><div className="text-xl font-bold tabular-nums">{formatDuration(selectedRun.duration)}</div></div>
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]"><span className="text-[10px] text-[#929CAA]">Avg Pace</span><div className="text-xl font-bold text-[#56C8F5] tabular-nums">{selectedRun.distance > 0 ? `${formatPace(selectedRun.duration / selectedRun.distance)} /km` : '—'}</div></div>
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]"><span className="text-[10px] text-[#929CAA]">Avg / Max HR</span><div className="text-xl font-bold text-[#C5F36A] tabular-nums">{selectedRun.avgHR || '—'} / {selectedRun.maxHR || '—'}</div></div>
+            </div>
+            {(selectedRun.cadence || selectedRun.elevationGain || selectedRun.power) && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
+                <div className="p-2.5 rounded-xl bg-[#080B0F] border border-[#252C35]"><span className="text-[#929CAA] block">Elevation</span><span className="font-bold tabular-nums">{selectedRun.elevationGain ?? '—'} m</span></div>
+                <div className="p-2.5 rounded-xl bg-[#080B0F] border border-[#252C35]"><span className="text-[#929CAA] block">Cadence</span><span className="font-bold tabular-nums">{selectedRun.cadence ?? '—'} spm</span></div>
+                <div className="p-2.5 rounded-xl bg-[#080B0F] border border-[#252C35]"><span className="text-[#929CAA] block">GCT / VO</span><span className="font-bold tabular-nums">{selectedRun.gct ?? '—'} ms / {selectedRun.verticalOsc ?? '—'} cm</span></div>
+                <div className="p-2.5 rounded-xl bg-[#080B0F] border border-[#252C35]"><span className="text-[#929CAA] block">Power</span><span className="font-bold tabular-nums">{selectedRun.power ?? '—'} W</span></div>
+              </div>
+            )}
+            {selectedRun.notes && <p className="text-xs text-[#929CAA] mt-4 bg-[#080B0F] p-3 rounded-xl border border-[#252C35]"><strong className="text-[#F5F7FA]">Notes:</strong> {selectedRun.notes}</p>}
+          </Card>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {zones.length > 0 && (
+              <Card>
+                <h3 className="text-sm font-semibold text-[#F5F7FA] mb-2">Heart-Rate Zone Distribution (min)</h3>
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={zones}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#252C35" vertical={false} />
+                      <XAxis dataKey="name" stroke="#929CAA" fontSize={11} />
+                      <YAxis stroke="#929CAA" fontSize={11} />
+                      <Tooltip content={<ChartTooltip unit=" min" />} />
+                      <Bar dataKey="min" fill={COLORS.arctic} radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </Card>
+            )}
+            {(selectedRun.splits || []).length > 0 && (
+              <Card>
+                <h3 className="text-sm font-semibold text-[#F5F7FA] mb-2">Split Pace Comparison (s/km)</h3>
+                <div className="h-48">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={selectedRun.splits}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#252C35" vertical={false} />
+                      <XAxis dataKey="label" stroke="#929CAA" fontSize={11} />
+                      <YAxis stroke="#929CAA" fontSize={11} />
+                      <Tooltip content={<ChartTooltip unit=" s" />} />
+                      <Bar dataKey="timeSec" fill={COLORS.lime} radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </Card>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#F5F7FA]">Training & Detailed Running Log</h1>
+            <p className="text-xs text-[#929CAA]">Running, Cycling, Swimming, Walking, Strength, Mobility & Training Planner</p>
+          </div>
+          <Button onClick={() => { setEditingWorkoutId(null); setWorkoutModalOpen(true); }}><Plus className="w-3.5 h-3.5" /> Log Workout / Run</Button>
+        </div>
+
+        {/* Training Planner */}
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 className="text-sm font-semibold text-[#F5F7FA]">Training Planner (Planned vs Completed)</h3>
+            <form onSubmit={(e) => { e.preventDefault(); if (!planTitle.trim()) return; updateProfile((p) => ({ ...p, plannedSessions: [{ id: uid('pl'), date: planDate, type: 'Running', title: planTitle.trim(), completed: false }, ...(p.plannedSessions || [])] })); setPlanTitle(''); showToast('Session planned.'); }} className="flex gap-2">
+              <input type="date" value={planDate} onChange={(e) => setPlanDate(e.target.value)} className="bg-[#080B0F] border border-[#252C35] rounded-lg px-2 py-1 text-xs" />
+              <input value={planTitle} onChange={(e) => setPlanTitle(e.target.value)} placeholder="Plan session..." className="bg-[#080B0F] border border-[#252C35] rounded-lg px-2.5 py-1 text-xs" />
+              <Button type="submit" size="sm">Plan</Button>
+            </form>
+          </div>
+          {(profile.plannedSessions || []).length > 0 ? (
+            <div className="space-y-2">
+              {profile.plannedSessions.map((s) => (
+                <div key={s.id} className="p-2.5 rounded-xl bg-[#080B0F] border border-[#252C35] flex items-center justify-between text-xs">
+                  <span className={s.completed ? 'line-through text-[#929CAA]' : 'text-[#F5F7FA] font-medium'}>{s.title} • <span className="text-[#929CAA]">{s.date}</span></span>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant={s.completed ? 'lime' : 'secondary'} onClick={() => updateProfile((p) => ({ ...p, plannedSessions: p.plannedSessions.map((x) => (x.id === s.id ? { ...x, completed: !x.completed } : x)) }))}>
+                      {s.completed ? 'Completed' : 'Mark Done'}
+                    </Button>
+                    <button onClick={() => updateProfile((p) => ({ ...p, plannedSessions: p.plannedSessions.filter((x) => x.id !== s.id) }))} className="text-[#929CAA] hover:text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : <p className="text-xs text-[#929CAA]">No planned sessions yet.</p>}
+        </Card>
+
+        {(profile.workouts || []).length > 0 ? (
+          <Card>
+            <h3 className="text-sm font-semibold text-[#F5F7FA] mb-3">Completed Workouts ({profile.workouts.length})</h3>
+            <div className="space-y-2">
+              {profile.workouts.map((w) => (
+                <div key={w.id} onClick={() => setActiveRunId(w.id)} className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35] hover:border-[#56C8F5]/60 cursor-pointer flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-semibold text-[#F5F7FA]">{w.name}</div>
+                    <div className="text-[11px] text-[#929CAA]">{w.date} • {w.runType || w.type}</div>
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <div className="text-xs font-bold text-[#56C8F5]">{w.distance > 0 ? `${w.distance} ${profile.prefs.distanceUnit}` : formatDuration(w.duration)}</div>
+                    <div className="text-[10px] text-[#929CAA]">{w.distance > 0 ? `${formatPace(w.duration / w.distance)} /km` : ''}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <EmptyTrendGraphic type="bar" title="Training Volume Ready" subtitle="Log your first workout to unlock weekly volume bars." ctaLabel="Log First Workout" onCta={() => { setEditingWorkoutId(null); setWorkoutModalOpen(true); }} />
+            <EmptyTrendGraphic type="donut" title="HR Zone Distribution" subtitle="Record avg/max HR and zone minutes during runs." />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ============================================================================
+  // 4. RECOVERY & PERFORMANCE
+  // ============================================================================
+  const renderRecovery = () => {
+    const rec = [...(profile.recovery || [])].sort((a, b) => a.date.localeCompare(b.date));
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#F5F7FA]">Recovery</h1>
+            <p className="text-xs text-[#929CAA]">HRV, Resting HR, Sleep Duration/Score, Training Load & Subjective Wellbeing</p>
+          </div>
+          <Button onClick={() => openRecoveryForDate(selectedDate)}><Plus className="w-3.5 h-3.5" /> Log Recovery</Button>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            { label: 'HRV', val: dayRecovery?.hrv ? `${dayRecovery.hrv} ms` : '—', g: 'hrv' },
+            { label: 'Resting HR', val: dayRecovery?.rhr ? `${dayRecovery.rhr} bpm` : '—', g: 'rhr' },
+            { label: 'Sleep Score', val: dayRecovery?.sleepScore ? `${dayRecovery.sleepScore}` : '—', g: 'deep_sleep' },
+            { label: 'Training Load', val: dayRecovery?.trainingLoad ? `${dayRecovery.trainingLoad} AU` : '—', g: 'training_load' },
+          ].map((x) => (
+            <Card key={x.label} onClick={() => openGlossaryTerm(x.g)}>
+              <span className="text-[10px] uppercase tracking-[0.14em] text-[#929CAA]">{x.label} ↗</span>
+              <div className="text-xl font-bold tabular-nums mt-1 text-[#F5F7FA]">{x.val}</div>
+            </Card>
+          ))}
+        </div>
+        {rec.length > 0 ? (
+          <Card>
+            <h3 className="text-sm font-semibold text-[#F5F7FA] mb-3">HRV & Resting HR Trend</h3>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={rec.map((r) => ({ d: formatDateShort(r.date), HRV: r.hrv, RHR: r.rhr }))}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#252C35" vertical={false} />
+                  <XAxis dataKey="d" stroke="#929CAA" fontSize={11} />
+                  <YAxis stroke="#929CAA" fontSize={11} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Legend />
+                  <Line type="monotone" dataKey="HRV" stroke={COLORS.arctic} strokeWidth={2.5} />
+                  <Line type="monotone" dataKey="RHR" stroke={COLORS.lime} strokeWidth={2.5} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <EmptyTrendGraphic type="line" title="HRV vs Baseline" subtitle="Log morning HRV readings to track autonomic trends." ctaLabel="Log HRV" onCta={() => openRecoveryForDate(selectedDate)} />
+            <EmptyTrendGraphic type="bar" title="Sleep Duration & Score" subtitle="Log sleep hours & scores to visualise restorative sleep." ctaLabel="Log Sleep" onCta={() => openRecoveryForDate(selectedDate)} />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderPerformance = () => {
+    const longest = (profile.workouts || []).filter((w) => w.type === 'Running').reduce((m, w) => Math.max(m, +w.distance || 0), 0);
+    const totalKm = (profile.workouts || []).reduce((s, w) => s + (+w.distance || 0), 0);
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold text-[#F5F7FA]">Performance & Long-Term Progress</h1>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <Card glow className="flex flex-col items-center justify-center gap-2">
+            <RadialGauge value={longest > 0 ? longest : null} max={21.1} size={142} stroke={11} color={COLORS.lime} label="Half-Marathon Build" sublabel={`${longest} / 21.1 km`} unit="km" onClick={() => { setEditingWorkoutId(null); setWorkoutModalOpen(true); }} />
+            <p className="text-[11px] text-[#929CAA] text-center">Total logged distance: <strong className="text-[#F5F7FA] tabular-nums">{totalKm.toFixed(1)} {profile.prefs.distanceUnit}</strong></p>
+          </Card>
+          <Card className="lg:col-span-2">
+            <h3 className="text-sm font-semibold text-[#F5F7FA] mb-2">VO₂ Max Progression</h3>
+            {(profile.recovery || []).some((r) => r.vo2max) ? (
+              <div className="h-44">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={profile.recovery.map((r) => ({ d: formatDateShort(r.date), vo2: r.vo2max }))}>
+                    <XAxis dataKey="d" stroke="#929CAA" fontSize={11} />
+                    <YAxis stroke="#929CAA" fontSize={11} />
+                    <Tooltip content={<ChartTooltip />} />
+                    <Area type="monotone" dataKey="vo2" stroke={COLORS.arctic} fill={COLORS.arctic} fillOpacity={0.2} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : <EmptyTrendGraphic type="line" title="No VO₂ Max Recorded" subtitle="Add a VO₂ Max reading inside Log Recovery." ctaLabel="Log VO₂ Max" onCta={() => openRecoveryForDate(selectedDate)} />}
+          </Card>
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================================================
+  // 5. MEDICATION & MEDICAL RECORDS
+  // ============================================================================
+  const [medForm, setMedForm] = useState({ name: '', dosage: '', frequency: 'Once daily', route: 'Oral', clinician: '', nextReview: '' });
+  const [mrTest, setMrTest] = useState('Weight');
+  const [mrVal, setMrVal] = useState('');
+  const [mrUnit, setMrUnit] = useState('kg');
+  const [mrRange, setMrRange] = useState('');
+
+  const renderMedication = () => {
+    const meds = profile.medications || [];
+    const activeMeds = meds.filter((m) => m.status !== 'archived');
+    const takenCount = activeMeds.filter((m) => m.logs?.[selectedDate] === 'taken').length;
+    const adherence = activeMeds.length > 0 ? Math.round((takenCount / activeMeds.length) * 100) : null;
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#F5F7FA]">Medication Tracker</h1>
+            <p className="text-xs text-[#929CAA]">User-entered records only • Never alters clinician prescriptions</p>
+          </div>
+          {adherence !== null && <Badge color="lime">{adherence}% adherence today</Badge>}
+        </div>
+        <Card>
+          <form onSubmit={(e) => { e.preventDefault(); if (!medForm.name.trim()) return; updateProfile((p) => ({ ...p, medications: [{ id: uid('med'), ...medForm, status: 'active', logs: {} }, ...(p.medications || [])] })); setMedForm({ name: '', dosage: '', frequency: 'Once daily', route: 'Oral', clinician: '', nextReview: '' }); showToast('Medication added.'); }} className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+            <input required placeholder="Name *" value={medForm.name} onChange={(e) => setMedForm({ ...medForm, name: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            <input placeholder="Dosage (e.g. 500mg)" value={medForm.dosage} onChange={(e) => setMedForm({ ...medForm, dosage: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            <input placeholder="Frequency" value={medForm.frequency} onChange={(e) => setMedForm({ ...medForm, frequency: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            <input placeholder="Clinician" value={medForm.clinician} onChange={(e) => setMedForm({ ...medForm, clinician: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            <input type="date" title="Next review" value={medForm.nextReview} onChange={(e) => setMedForm({ ...medForm, nextReview: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            <Button type="submit"><Plus className="w-3.5 h-3.5" /> Add</Button>
+          </form>
+        </Card>
+        {meds.length > 0 ? meds.map((m) => (
+          <Card key={m.id} className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-[#F5F7FA]">{m.name}</span>
+                {m.status === 'paused' && <Badge color="amber">Paused</Badge>}
+                {m.status === 'archived' && <Badge color="grey">Archived</Badge>}
+              </div>
+              <div className="text-xs text-[#929CAA]">{m.dosage} • {m.frequency} {m.clinician ? `• ${m.clinician}` : ''}</div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {['taken', 'skipped', 'missed'].map((st) => (
+                <Button key={st} size="sm" variant={m.logs?.[selectedDate] === st ? (st === 'taken' ? 'lime' : 'danger') : 'secondary'} onClick={() => updateProfile((p) => ({ ...p, medications: p.medications.map((x) => (x.id === m.id ? { ...x, logs: { ...(x.logs || {}), [selectedDate]: st } } : x)) }))}>
+                  {st}
+                </Button>
+              ))}
+              <button onClick={() => updateProfile((p) => ({ ...p, medications: p.medications.map((x) => (x.id === m.id ? { ...x, status: x.status === 'paused' ? 'active' : 'paused' } : x)) }))} className="p-1.5 text-[#929CAA] hover:text-amber-300" title="Pause/Resume"><Pause className="w-3.5 h-3.5" /></button>
+              <button onClick={() => updateProfile((p) => ({ ...p, medications: p.medications.filter((x) => x.id !== m.id) }))} className="p-1.5 text-[#929CAA] hover:text-rose-400" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+            </div>
+          </Card>
+        )) : <EmptyTrendGraphic type="donut" title="No Medications Recorded" subtitle="Add a medication or supplement above to track daily adherence." />}
+      </div>
+    );
+  };
+
+  const renderMedical = () => {
+    const records = profile.medicalRecords || [];
+    const weightSeries = records.filter((r) => r.test === 'Weight').sort((a, b) => a.date.localeCompare(b.date)).map((r) => ({ d: formatDateShort(r.date), val: r.value }));
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-[#F5F7FA]">Medical Records & Lab Trends</h1>
+            <p className="text-xs text-[#929CAA]">Private local log • Not a diagnostic tool</p>
+          </div>
+          <button onClick={() => openGlossaryTerm('hba1c')} className="text-xs text-[#56C8F5] hover:underline">HbA1c Guide ↗</button>
+        </div>
+        <Card>
+          <form onSubmit={(e) => { e.preventDefault(); if (!mrVal) return; updateProfile((p) => ({ ...p, medicalRecords: [{ id: uid('mr'), date: selectedDate, test: mrTest, value: +mrVal, unit: mrUnit, range: mrRange, source: 'Manual Entry' }, ...(p.medicalRecords || [])] })); setMrVal(''); setMrRange(''); showToast('Lab record saved.'); }} className="flex flex-wrap gap-2 text-xs">
+            <select value={mrTest} onChange={(e) => setMrTest(e.target.value)} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2 text-[#F5F7FA]">
+              {['Weight', 'Blood Pressure (Systolic)', 'Blood Pressure (Diastolic)', 'Resting Heart Rate', 'Blood Glucose', 'HbA1c', 'Haemoglobin', 'TSH', 'T3', 'T4', 'Vitamin D', 'Ferritin', 'Lipids (Total)'].map((t) => <option key={t}>{t}</option>)}
+            </select>
+            <input required type="number" step="0.01" placeholder="Value" value={mrVal} onChange={(e) => setMrVal(e.target.value)} className="w-24 bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2 tabular-nums" />
+            <input placeholder="Unit" value={mrUnit} onChange={(e) => setMrUnit(e.target.value)} className="w-20 bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            <input placeholder="Ref range" value={mrRange} onChange={(e) => setMrRange(e.target.value)} className="w-28 bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            <Button type="submit"><Plus className="w-3.5 h-3.5" /> Save Reading</Button>
+          </form>
+        </Card>
+        {weightSeries.length > 0 && (
+          <Card>
+            <h3 className="text-sm font-semibold text-[#F5F7FA] mb-2">Weight Progression ({profile.prefs.weightUnit})</h3>
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={weightSeries}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#252C35" vertical={false} />
+                  <XAxis dataKey="d" stroke="#929CAA" fontSize={11} />
+                  <YAxis stroke="#929CAA" fontSize={11} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Line type="monotone" dataKey="val" stroke={COLORS.arctic} strokeWidth={2.5} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        )}
+        {records.length > 0 ? (
+          <Card>
+            <div className="space-y-2 text-xs">
+              {records.map((r) => (
+                <div key={r.id} className="p-2.5 rounded-xl bg-[#080B0F] border border-[#252C35] flex justify-between items-center">
+                  <div><span className="text-[#F5F7FA] font-semibold">{r.test}</span>{r.range && <span className="text-[#929CAA] ml-2">Ref: {r.range}</span>}</div>
+                  <div className="flex items-center gap-3 tabular-nums">
+                    <span className="text-[#56C8F5] font-semibold">{r.value} {r.unit} • <span className="text-[#929CAA] font-normal">{r.date}</span></span>
+                    <button onClick={() => updateProfile((p) => ({ ...p, medicalRecords: p.medicalRecords.filter((x) => x.id !== r.id) }))} className="text-[#929CAA] hover:text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : <EmptyTrendGraphic type="line" title="No Lab Readings Yet" subtitle="Store private weight, BP, HbA1c, or thyroid values locally." />}
+      </div>
+    );
+  };
+
+  // ============================================================================
+  // 6. EXERCISE LIBRARY & SCIENCE GLOSSARY
+  // ============================================================================
+  const [selectedMuscle, setSelectedMuscle] = useState('All');
+  const renderExercises = () => (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-[#F5F7FA]">Exercise Library & Anatomy</h1>
+        <p className="text-xs text-[#929CAA]">Interactive 2D SVG front & back anatomical muscle maps (labeled honestly as 2D SVG illustrations)</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {MUSCLE_GROUPS.map((m) => (
+          <button key={m} onClick={() => setSelectedMuscle(m)} className={`px-3 py-1 rounded-full text-xs border ${selectedMuscle === m ? 'bg-[#56C8F5] text-[#080B0F] border-[#56C8F5] font-semibold' : 'bg-[#111821] text-[#929CAA] border-[#252C35]'}`}>{m}</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Card><AnatomySVG selectedMuscle={selectedMuscle} onSelectMuscle={setSelectedMuscle} /></Card>
+        <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {(selectedMuscle === 'All' ? EXERCISE_LIBRARY : EXERCISE_LIBRARY.filter((e) => e.muscle === selectedMuscle)).map((ex) => (
+            <Card key={ex.id} className="space-y-1.5">
+              <div className="flex justify-between items-start gap-2"><h3 className="text-sm font-bold text-[#F5F7FA]">{ex.name}</h3><Badge color="blue">{ex.muscle}</Badge></div>
+              <p className="text-[11px] text-[#C5F36A]">Primary: {ex.primary.join(', ')}</p>
+              <p className="text-[11px] text-[#929CAA]">Secondary: {ex.secondary.join(', ')} • {ex.equipment}</p>
+              <p className="text-xs text-[#F5F7FA] pt-1">{ex.instructions}</p>
+              <p className="text-[11px] text-amber-300/90"><strong>Avoid:</strong> {ex.mistakes}</p>
+              <p className="text-[11px] text-[#929CAA]"><strong>Safety:</strong> {ex.safety}</p>
+            </Card>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const [glossarySearch, setGlossarySearch] = useState('');
+  const [glossaryCat, setGlossaryCat] = useState('All');
+  const [glossaryLevel, setGlossaryLevel] = useState('beginner');
+  const renderGlossary = () => {
+    const filtered = GLOSSARY_ENTRIES.filter((g) => (glossaryCat === 'All' || g.category === glossaryCat) && g.term.toLowerCase().includes(glossarySearch.toLowerCase()));
+    const active = GLOSSARY_ENTRIES.find((g) => g.id === activeGlossaryId) || filtered[0] || GLOSSARY_ENTRIES[0];
+    const isBookmarked = (profile.glossaryBookmarks || []).includes(active.id);
+    const isLearned = (profile.glossaryLearned || []).includes(active.id);
+
+    const toggleBookmark = (id) => updateProfile((p) => {
+      const set = new Set(p.glossaryBookmarks || []);
+      set.has(id) ? set.delete(id) : set.add(id);
+      return { ...p, glossaryBookmarks: [...set] };
+    });
+    const toggleLearned = (id) => updateProfile((p) => {
+      const set = new Set(p.glossaryLearned || []);
+      set.has(id) ? set.delete(id) : set.add(id);
+      return { ...p, glossaryLearned: [...set] };
+    });
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold text-[#F5F7FA]">Science Glossary</h1>
+          <div className="flex gap-1 bg-[#111821] border border-[#252C35] rounded-xl p-1 text-xs">
+            <button onClick={() => setGlossaryLevel('beginner')} className={`px-3 py-1 rounded-lg ${glossaryLevel === 'beginner' ? 'bg-[#56C8F5] text-[#080B0F] font-semibold' : 'text-[#929CAA]'}`}>Beginner</button>
+            <button onClick={() => setGlossaryLevel('advanced')} className={`px-3 py-1 rounded-lg ${glossaryLevel === 'advanced' ? 'bg-[#56C8F5] text-[#080B0F] font-semibold' : 'text-[#929CAA]'}`}>Advanced</button>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {GLOSSARY_CATEGORIES.map((c) => (
+            <button key={c} onClick={() => setGlossaryCat(c)} className={`px-2.5 py-1 rounded-full text-[11px] border ${glossaryCat === c ? 'bg-[#56C8F5]/20 border-[#56C8F5] text-[#56C8F5]' : 'bg-[#111821] border-[#252C35] text-[#929CAA]'}`}>{c}</button>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <Card className="space-y-2">
+            <input value={glossarySearch} onChange={(e) => setGlossarySearch(e.target.value)} placeholder="Search terms..." className="w-full bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2 text-xs text-[#F5F7FA]" />
+            <div className="space-y-1 max-h-[420px] overflow-y-auto">
+              {filtered.map((g) => (
+                <button key={g.id} onClick={() => setActiveGlossaryId(g.id)} className={`w-full text-left p-2.5 rounded-xl text-xs border flex items-center justify-between ${active.id === g.id ? 'bg-[#56C8F5]/15 border-[#56C8F5] text-[#F5F7FA] font-semibold' : 'bg-[#080B0F] border-[#252C35] text-[#929CAA]'}`}>
+                  <span>{g.term}</span>
+                  {(profile.glossaryLearned || []).includes(g.id) && <CheckCircle2 className="w-3.5 h-3.5 text-[#C5F36A]" />}
+                </button>
+              ))}
+            </div>
+          </Card>
+          <Card glow className="lg:col-span-2 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Badge color="blue">{active.category}</Badge>
+              <div className="flex gap-2">
+                <Button size="sm" variant={isBookmarked ? 'primary' : 'secondary'} onClick={() => toggleBookmark(active.id)}>
+                  {isBookmarked ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />} {isBookmarked ? 'Bookmarked' : 'Bookmark'}
+                </Button>
+                <Button size="sm" variant={isLearned ? 'lime' : 'secondary'} onClick={() => toggleLearned(active.id)}>
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {isLearned ? 'Learned' : 'Mark Learned'}
+                </Button>
+              </div>
+            </div>
+            <h2 className="text-2xl font-bold text-[#F5F7FA]">{active.term}</h2>
+            <GlossaryMiniDiagram type={active.diagram} />
+            <div className="space-y-2 text-xs leading-relaxed">
+              <p className="text-sm text-[#F5F7FA]">{active.def}</p>
+              {glossaryLevel === 'advanced' && (
+                <>
+                  <p className="text-[#C5F36A] bg-[#080B0F] p-3 rounded-xl border border-[#252C35]"><strong>Scientific Explanation:</strong> {active.science}</p>
+                  <p className="text-[#929CAA]"><strong className="text-[#F5F7FA]">Inside the body:</strong> {active.inside}</p>
+                </>
+              )}
+              <p className="text-[#929CAA]"><strong className="text-[#F5F7FA]">Why it matters:</strong> {active.why}</p>
+              <p className="text-[#929CAA]"><strong className="text-[#F5F7FA]">Measurement & Units:</strong> {active.how} ({active.units})</p>
+              <p className="text-[#929CAA]"><strong className="text-[#F5F7FA]">Interpreting values:</strong> {active.interpret}</p>
+              <p className="text-[#929CAA]"><strong className="text-[#F5F7FA]">Practical application:</strong> {active.practical}</p>
+            </div>
+            {(active.related || []).length > 0 && (
+              <div className="pt-2 border-t border-[#252C35] flex flex-wrap items-center gap-2">
+                <span className="text-[10px] uppercase tracking-wider text-[#929CAA]">Related:</span>
+                {active.related.map((rid) => {
+                  const rel = GLOSSARY_ENTRIES.find((x) => x.id === rid);
+                  return rel ? <button key={rid} onClick={() => setActiveGlossaryId(rid)} className="text-[11px] px-2 py-0.5 rounded-full bg-[#080B0F] border border-[#252C35] text-[#56C8F5] hover:border-[#56C8F5]">{rel.term}</button> : null;
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================================================
+  // 7. LIFESTYLE, FULL-YEAR 12-MONTH CALENDAR (3x4), ANALYTICS & SETTINGS
+  // ============================================================================
+  const [newHabit, setNewHabit] = useState('');
+  const renderLifestyle = () => (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-[#F5F7FA]">Lifestyle & Custom Habits</h1>
+        <form onSubmit={(e) => { e.preventDefault(); if (!newHabit.trim()) return; updateProfile((p) => ({ ...p, habits: [...(p.habits || []), { id: uid('hab'), name: newHabit.trim(), logs: {} }] })); setNewHabit(''); showToast('Habit created.'); }} className="flex gap-2">
+          <input value={newHabit} onChange={(e) => setNewHabit(e.target.value)} placeholder="New custom habit..." className="bg-[#111821] border border-[#252C35] rounded-xl px-3 py-1.5 text-xs text-[#F5F7FA]" />
+          <Button type="submit" size="sm"><Plus className="w-3.5 h-3.5" /> Add</Button>
+        </form>
+      </div>
+      {(profile.habits || []).length > 0 ? profile.habits.map((h) => {
+        const count = Object.values(h.logs || {}).filter(Boolean).length;
+        return (
+          <Card key={h.id} className="flex items-center justify-between">
+            <div>
+              <span className="text-sm font-semibold text-[#F5F7FA]">{h.name}</span>
+              <span className="text-xs text-[#929CAA] ml-2 tabular-nums">{count} completions</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant={h.logs?.[selectedDate] ? 'lime' : 'secondary'} onClick={() => updateProfile((p) => ({ ...p, habits: p.habits.map((x) => (x.id === h.id ? { ...x, logs: { ...(x.logs || {}), [selectedDate]: !x.logs?.[selectedDate] } } : x)) }))}>
+                {h.logs?.[selectedDate] ? 'Done Today' : 'Complete'}
+              </Button>
+              <button onClick={() => updateProfile((p) => ({ ...p, habits: p.habits.filter((x) => x.id !== h.id) }))} className="p-1.5 text-[#929CAA] hover:text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
+            </div>
+          </Card>
+        );
+      }) : <EmptyTrendGraphic type="bar" title="No Custom Habits Yet" subtitle="Create daily habits to build consistency streaks." />}
+    </div>
+  );
+
+  const [calYear, setCalYear] = useState(new Date().getFullYear());
+  const renderCalendar = () => {
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const wkSet = new Set((profile.workouts || []).map((w) => w.date));
+    const mlSet = new Set((profile.meals || []).map((m) => m.date));
+    const detailWorkouts = selectedCalDate ? (profile.workouts || []).filter((w) => w.date === selectedCalDate) : [];
+    const detailMeals = selectedCalDate ? (profile.meals || []).filter((m) => m.date === selectedCalDate) : [];
+    const detailRec = selectedCalDate ? (profile.recovery || []).find((r) => r.date === selectedCalDate) : null;
+    const detailMeds = selectedCalDate ? (profile.medications || []).filter((m) => m.logs?.[selectedCalDate]) : [];
+    const detailMR = selectedCalDate ? (profile.medicalRecords || []).filter((r) => r.date === selectedCalDate) : [];
+    const detailHabits = selectedCalDate ? (profile.habits || []).filter((h) => h.logs?.[selectedCalDate]) : [];
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#F5F7FA]">Full-Year Calendar — {calYear}</h1>
+            <p className="text-xs text-[#929CAA]">3×4 grid displaying all 12 months simultaneously • Arctic Blue = Activity • Acid Lime = Nutrition</p>
+          </div>
+          <div className="flex gap-1 bg-[#111821] border border-[#252C35] rounded-xl p-1">
+            <button onClick={() => setCalYear((y) => y - 1)} className="p-1.5 text-[#929CAA]"><ChevronLeft className="w-4 h-4" /></button>
+            <button onClick={() => setCalYear((y) => y + 1)} className="p-1.5 text-[#929CAA]"><ChevronRight className="w-4 h-4" /></button>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {months.map((mName, mIdx) => {
+            const firstDay = new Date(calYear, mIdx, 1);
+            const daysInMonth = new Date(calYear, mIdx + 1, 0).getDate();
+            const offset = (firstDay.getDay() + 6) % 7;
+            const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+            return (
+              <Card key={mName} className="p-3">
+                <div className="text-xs font-bold text-[#F5F7FA] mb-2">{mName}</div>
+                <div className="grid grid-cols-7 gap-1 text-center text-[9px] text-[#929CAA] mb-1">
+                  {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((wd, i) => <span key={i}>{wd}</span>)}
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-[10px]">
+                  {cells.map((d, i) => {
+                    if (!d) return <span key={i} className="h-6" />;
+                    const ds = `${calYear}-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    const isSel = selectedCalDate === ds;
+                    return (
+                      <button key={ds} onClick={() => setSelectedCalDate(ds)} className={`h-6 rounded flex flex-col items-center justify-center tabular-nums ${isSel ? 'bg-[#56C8F5]/25 border border-[#56C8F5] text-[#F5F7FA]' : 'hover:bg-[#1a232f]'}`}>
+                        <span>{d}</span>
+                        <span className="flex gap-0.5 h-1">
+                          {wkSet.has(ds) && <span className="w-1 h-1 rounded-full bg-[#56C8F5]" />}
+                          {mlSet.has(ds) && <span className="w-1 h-1 rounded-full bg-[#C5F36A]" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+
+        {/* Daily Detail Panel */}
+        {selectedCalDate && (
+          <Card glow className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#F5F7FA]">Daily Detail Panel — {selectedCalDate}</h3>
+              <button onClick={() => setSelectedCalDate(null)} className="text-[#929CAA] hover:text-[#F5F7FA]"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]">
+                <div className="font-semibold text-[#56C8F5] mb-1">Workouts ({detailWorkouts.length})</div>
+                {detailWorkouts.length ? detailWorkouts.map((w) => <div key={w.id}>{w.name} ({w.distance || 0} km)</div>) : <span className="text-[#929CAA]">None</span>}
+              </div>
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]">
+                <div className="font-semibold text-[#C5F36A] mb-1">Nutrition ({detailMeals.length} meals)</div>
+                {detailMeals.length ? <div>{Math.round(detailMeals.reduce((s, m) => s + (+m.cal || 0), 0))} kcal logged</div> : <span className="text-[#929CAA]">None</span>}
+              </div>
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]">
+                <div className="font-semibold text-[#F5F7FA] mb-1">Recovery</div>
+                {detailRec ? <div>HRV: {detailRec.hrv ?? '—'} • RHR: {detailRec.rhr ?? '—'} • Sleep: {detailRec.sleepHours ?? '—'}h</div> : <span className="text-[#929CAA]">None</span>}
+              </div>
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]">
+                <div className="font-semibold text-[#F5F7FA] mb-1">Medications ({detailMeds.length})</div>
+                {detailMeds.length ? detailMeds.map((m) => <div key={m.id}>{m.name}: {m.logs[selectedCalDate]}</div>) : <span className="text-[#929CAA]">None</span>}
+              </div>
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]">
+                <div className="font-semibold text-[#F5F7FA] mb-1">Medical Records ({detailMR.length})</div>
+                {detailMR.length ? detailMR.map((r) => <div key={r.id}>{r.test}: {r.value} {r.unit}</div>) : <span className="text-[#929CAA]">None</span>}
+              </div>
+              <div className="p-3 rounded-xl bg-[#080B0F] border border-[#252C35]">
+                <div className="font-semibold text-[#F5F7FA] mb-1">Habits Done ({detailHabits.length})</div>
+                {detailHabits.length ? detailHabits.map((h) => <div key={h.id}>{h.name}</div>) : <span className="text-[#929CAA]">None</span>}
+              </div>
+            </div>
+          </Card>
+        )}
+      </div>
+    );
+  };
+
+  const [analyticsRange, setAnalyticsRange] = useState('weekly');
+  const renderAnalytics = () => (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-[#F5F7FA]">Analytics Hub</h1>
+        <div className="flex gap-1 bg-[#111821] border border-[#252C35] rounded-xl p-1 text-xs">
+          {['daily', 'weekly', 'monthly', 'annual'].map((r) => (
+            <button key={r} onClick={() => setAnalyticsRange(r)} className={`px-3 py-1 rounded-lg capitalize ${analyticsRange === r ? 'bg-[#56C8F5] text-[#080B0F] font-semibold' : 'text-[#929CAA]'}`}>{r}</button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <EmptyTrendGraphic type="line" title={`Long-Term Physiological Trends (${analyticsRange})`} subtitle="Populates automatically as your local records grow." />
+        <EmptyTrendGraphic type="bar" title={`Training vs Recovery Load (${analyticsRange})`} subtitle="Log workouts and recovery to compare trends." />
+      </div>
+    </div>
+  );
+
+  const fileInputRef = useRef(null);
+  const renderSettings = () => (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-[#F5F7FA]">Settings & Data Management</h1>
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-[#F5F7FA]">Family Profiles (Local Shared Device)</h3>
+          <Button size="sm" onClick={openAddProfile}><UserPlus className="w-3.5 h-3.5" /> Add Profile</Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {Object.values(appData.profiles).map((p) => (
+            <div key={p.id} className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs ${appData.activeProfileId === p.id ? 'bg-[#56C8F5]/20 border-[#56C8F5] text-[#F5F7FA]' : 'bg-[#080B0F] border-[#252C35] text-[#929CAA]'}`}>
+              <button onClick={() => switchProfile(p.id)} className="flex items-center gap-2 font-semibold">
+                <span className="w-6 h-6 rounded-full bg-[#56C8F5]/20 text-[#56C8F5] flex items-center justify-center text-[10px] font-bold">{getInitials(p.name)}</span>
+                {p.name}
+              </button>
+              <button onClick={() => openEditProfile(p)} className="text-[#929CAA] hover:text-[#56C8F5]"><Edit2 className="w-3 h-3" /></button>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-[#929CAA]">Honest limitation: Local browser profiles separate records conveniently on a shared device, but they are not secure authentication or private cloud accounts.</p>
+      </Card>
+
+      <Card className="space-y-3">
+        <h3 className="text-sm font-semibold text-[#F5F7FA]">Units & Daily Goals ({profile.name})</h3>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <label className="space-y-1">
+            <span className="text-[#929CAA]">Distance</span>
+            <select value={profile.prefs.distanceUnit} onChange={(e) => updateProfile((p) => ({ ...p, prefs: { ...p.prefs, distanceUnit: e.target.value } }))} className="w-full bg-[#080B0F] border border-[#252C35] rounded-lg px-2 py-1.5">
+              <option value="km">km</option><option value="mi">mi</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="text-[#929CAA]">Weight</span>
+            <select value={profile.prefs.weightUnit} onChange={(e) => updateProfile((p) => ({ ...p, prefs: { ...p.prefs, weightUnit: e.target.value } }))} className="w-full bg-[#080B0F] border border-[#252C35] rounded-lg px-2 py-1.5">
+              <option value="kg">kg</option><option value="lbs">lbs</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="text-[#929CAA]">Calorie Goal</span>
+            <input type="number" value={profile.goals.calories} onChange={(e) => updateProfile((p) => ({ ...p, goals: { ...p.goals, calories: +e.target.value || 2200 } }))} className="w-full bg-[#080B0F] border border-[#252C35] rounded-lg px-2 py-1.5 tabular-nums" />
+          </label>
+          <label className="space-y-1">
+            <span className="text-[#929CAA]">Protein Goal (g)</span>
+            <input type="number" value={profile.goals.protein} onChange={(e) => updateProfile((p) => ({ ...p, goals: { ...p.goals, protein: +e.target.value || 140 } }))} className="w-full bg-[#080B0F] border border-[#252C35] rounded-lg px-2 py-1.5 tabular-nums" />
+          </label>
+        </div>
+      </Card>
+
+      <Card className="space-y-3">
+        <h3 className="text-sm font-semibold text-[#F5F7FA]">Backup, Restore & Optional Sample Preview</h3>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => { const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `stride-backup-${TODAY_STR}.json`; a.click(); URL.revokeObjectURL(url); showToast('Exported JSON backup.'); }}><Download className="w-3.5 h-3.5" /> Export JSON</Button>
+          <Button variant="secondary" onClick={() => fileInputRef.current?.click()}><Upload className="w-3.5 h-3.5" /> Import JSON</Button>
+          <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = (ev) => { try { const parsed = JSON.parse(ev.target.result); if (!parsed.profiles || !parsed.activeProfileId) throw new Error(); setAppData(parsed); showToast('Backup imported.'); } catch { showToast('Invalid JSON backup.', 'error'); } }; r.readAsText(f); }} />
+          <Button variant="secondary" onClick={() => { updateProfile((p) => buildSamplePreview(p)); showToast('Optional sample preview loaded.'); }}><Sparkles className="w-3.5 h-3.5" /> Load Sample Preview</Button>
+          {profile.isSample && (
+            <Button variant="secondary" onClick={() => { updateProfile((p) => createCleanProfile(p.id, p.name, p.subtitle)); showToast('Demo data cleared.'); }}><Trash2 className="w-3.5 h-3.5" /> Clear Demo Data</Button>
+          )}
+          <Button variant="danger" onClick={() => setConfirmModal({ title: 'Clear All Data?', message: 'Deletes all local browser records and returns to a completely clean slate.', onConfirm: () => { localStorage.removeItem(STORAGE_KEY); setAppData(createInitialState()); setConfirmModal(null); showToast('Cleared to clean slate.'); } })}><RefreshCw className="w-3.5 h-3.5" /> Clear All Data</Button>
+        </div>
+      </Card>
+    </div>
+  );
+
+  const renderView = () => {
+    switch (activeNav) {
+      case 'overview': return renderOverview();
+      case 'nutrition': return renderNutrition();
+      case 'training': return renderTraining();
+      case 'recovery': return renderRecovery();
+      case 'performance': return renderPerformance();
+      case 'medication': return renderMedication();
+      case 'medical': return renderMedical();
+      case 'exercises': return renderExercises();
+      case 'glossary': return renderGlossary();
+      case 'lifestyle': return renderLifestyle();
+      case 'calendar': return renderCalendar();
+      case 'analytics': return renderAnalytics();
+      case 'settings': return renderSettings();
+      default: return renderOverview();
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#080B0F] text-[#F5F7FA] font-sans flex">
+      {/* Persistent Glassmorphic Sidebar */}
+      <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r border-[#252C35] bg-[#111821]/70 backdrop-blur-xl sticky top-0 h-screen p-4">
+        <div className="flex items-center gap-2.5 px-2 mb-5">
+          <div className="w-8 h-8 rounded-lg bg-[#56C8F5] text-[#080B0F] flex items-center justify-center font-black">S</div>
+          <div><div className="font-extrabold tracking-[0.18em] text-sm">STRIDE</div><div className="text-[10px] text-[#929CAA]">Sports Science</div></div>
+        </div>
+
+        {/* HealthifyMe-style Family Profile Switcher */}
+        <div className="mb-4 p-2.5 rounded-xl bg-[#080B0F]/70 border border-[#252C35] space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[10px] uppercase tracking-wider text-[#929CAA]">Profiles</span>
+            <button onClick={openAddProfile} className="text-[10px] font-semibold text-[#56C8F5] hover:underline flex items-center gap-0.5"><Plus className="w-3 h-3" /> Add</button>
+          </div>
+          <div className="space-y-1 max-h-28 overflow-y-auto">
+            {Object.values(appData.profiles).map((p) => (
+              <button key={p.id} onClick={() => switchProfile(p.id)} className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs ${appData.activeProfileId === p.id ? 'bg-[#56C8F5]/20 text-[#F5F7FA] font-semibold' : 'text-[#929CAA] hover:bg-[#1a232f]'}`}>
+                <span className="w-5 h-5 rounded-full bg-[#56C8F5]/20 text-[#56C8F5] flex items-center justify-center text-[9px] font-bold">{getInitials(p.name)}</span>
+                <span className="truncate">{p.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto space-y-0.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeNav === item.id;
+            return (
+              <button key={item.id} onClick={() => setActiveNav(item.id)} className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium relative transition-colors ${active ? 'text-[#56C8F5] bg-[#56C8F5]/10' : 'text-[#929CAA] hover:text-[#F5F7FA]'}`}>
+                {active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-[#56C8F5]" />}
+                <Icon className="w-4 h-4 shrink-0" /><span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-[#111821]/85 backdrop-blur-lg border-b border-[#252C35]">
+          <span className="font-extrabold tracking-[0.15em] text-sm">STRIDE</span>
+          <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2 rounded-lg bg-[#080B0F] border border-[#252C35]">{mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}</button>
+        </header>
+        {mobileMenuOpen && (
+          <div className="lg:hidden fixed inset-0 z-40 bg-black/70" onClick={() => setMobileMenuOpen(false)}>
+            <div className="w-64 h-full bg-[#111821] p-4 space-y-1 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              {NAV_ITEMS.map((item) => { const Icon = item.icon; return <button key={item.id} onClick={() => { setActiveNav(item.id); setMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs ${activeNav === item.id ? 'bg-[#56C8F5]/15 text-[#56C8F5]' : 'text-[#F5F7FA]'}`}><Icon className="w-4 h-4" />{item.label}</button>; })}
+            </div>
+          </div>
+        )}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{renderView()}</main>
+      </div>
+
+      {/* ADD / EDIT PROFILE MODAL */}
+      {profileModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={saveProfileModal} className="bg-[#111821] border border-[#252C35] rounded-2xl w-full max-w-sm p-6 space-y-3 text-xs">
+            <div className="flex justify-between items-center"><h3 className="text-base font-bold">{editingProfileId ? 'Edit Profile' : 'Add Family Profile'}</h3><button type="button" onClick={() => setProfileModalOpen(false)}><X className="w-4 h-4" /></button></div>
+            <input required placeholder="Name *" value={profileForm.name} onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} className="w-full bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            <input placeholder="Subtitle (e.g. Runner / Family Member)" value={profileForm.subtitle} onChange={(e) => setProfileForm({ ...profileForm, subtitle: e.target.value })} className="w-full bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            <div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setProfileModalOpen(false)}>Cancel</Button><Button type="submit">Save Profile</Button></div>
+          </form>
+        </div>
+      )}
+
+      {/* LOG RECOVERY MODAL */}
+      {recoveryModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={saveRecoveryEntry} className="bg-[#111821] border border-[#252C35] rounded-2xl w-full max-w-md p-6 space-y-3 text-xs max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center"><h3 className="text-base font-bold">Log Recovery & Daily Energy</h3><button type="button" onClick={() => setRecoveryModalOpen(false)}><X className="w-4 h-4" /></button></div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <input type="date" value={recForm.date} onChange={(e) => setRecForm({ ...recForm, date: e.target.value })} className="col-span-2 bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Readiness (0-100)" value={recForm.readiness} onChange={(e) => setRecForm({ ...recForm, readiness: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="HRV (ms)" value={recForm.hrv} onChange={(e) => setRecForm({ ...recForm, hrv: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Resting HR (bpm)" value={recForm.rhr} onChange={(e) => setRecForm({ ...recForm, rhr: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" step="0.1" placeholder="Sleep (hours)" value={recForm.sleepHours} onChange={(e) => setRecForm({ ...recForm, sleepHours: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Sleep Score (0-100)" value={recForm.sleepScore} onChange={(e) => setRecForm({ ...recForm, sleepScore: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" step="0.1" placeholder="VO₂ Max" value={recForm.vo2max} onChange={(e) => setRecForm({ ...recForm, vo2max: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Training Load (AU)" value={recForm.trainingLoad} onChange={(e) => setRecForm({ ...recForm, trainingLoad: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Steps" value={recForm.steps} onChange={(e) => setRecForm({ ...recForm, steps: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Resting kcal" value={recForm.restingKcal} onChange={(e) => setRecForm({ ...recForm, restingKcal: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Active kcal" value={recForm.activeKcal} onChange={(e) => setRecForm({ ...recForm, activeKcal: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setRecoveryModalOpen(false)}>Cancel</Button><Button type="submit">Save Entry</Button></div>
+          </form>
+        </div>
+      )}
+
+      {/* ADD / EDIT FOOD MODAL */}
+      {foodModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={saveFood} className="bg-[#111821] border border-[#252C35] rounded-2xl w-full max-w-md p-6 space-y-3 text-xs">
+            <div className="flex justify-between items-center"><h3 className="text-base font-bold">{editingFood ? 'Edit Food' : 'Add Food'}</h3><button type="button" onClick={() => setFoodModalOpen(false)}><X className="w-4 h-4" /></button></div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <input required placeholder="Food Name *" value={foodForm.name} onChange={(e) => setFoodForm({ ...foodForm, name: e.target.value })} className="col-span-2 bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input placeholder="Brand" value={foodForm.brand} onChange={(e) => setFoodForm({ ...foodForm, brand: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input placeholder="Category" value={foodForm.category} onChange={(e) => setFoodForm({ ...foodForm, category: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input required type="number" placeholder="Calories (kcal)" value={foodForm.cal} onChange={(e) => setFoodForm({ ...foodForm, cal: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" step="0.1" placeholder="Protein (g)" value={foodForm.protein} onChange={(e) => setFoodForm({ ...foodForm, protein: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" step="0.1" placeholder="Carbs (g)" value={foodForm.carbs} onChange={(e) => setFoodForm({ ...foodForm, carbs: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" step="0.1" placeholder="Fat (g)" value={foodForm.fat} onChange={(e) => setFoodForm({ ...foodForm, fat: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" step="0.1" placeholder="Fibre (g)" value={foodForm.fibre} onChange={(e) => setFoodForm({ ...foodForm, fibre: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" step="0.1" placeholder="Sugar (g)" value={foodForm.sugar} onChange={(e) => setFoodForm({ ...foodForm, sugar: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setFoodModalOpen(false)}>Cancel</Button><Button type="submit">Save Food</Button></div>
+          </form>
+        </div>
+      )}
+
+      {/* LOG / EDIT WORKOUT MODAL */}
+      {workoutModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={saveWorkout} className="bg-[#111821] border border-[#252C35] rounded-2xl w-full max-w-lg p-6 space-y-3 text-xs max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center"><h3 className="text-base font-bold">{editingWorkoutId ? 'Edit Workout' : 'Log Workout / Detailed Run'}</h3><button type="button" onClick={() => setWorkoutModalOpen(false)}><X className="w-4 h-4" /></button></div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <select value={wForm.type} onChange={(e) => setWForm({ ...wForm, type: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2">{['Running', 'Cycling', 'Swimming', 'Walking', 'Strength', 'Mobility', 'Custom'].map((t) => <option key={t}>{t}</option>)}</select>
+              <input type="date" value={wForm.date} onChange={(e) => setWForm({ ...wForm, date: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input required placeholder="Session Name *" value={wForm.name} onChange={(e) => setWForm({ ...wForm, name: e.target.value })} className="col-span-2 bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" step="0.01" placeholder="Distance (km)" value={wForm.distance} onChange={(e) => setWForm({ ...wForm, distance: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input required type="number" step="0.1" placeholder="Duration (min)" value={wForm.durationMin} onChange={(e) => setWForm({ ...wForm, durationMin: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Avg HR (bpm)" value={wForm.avgHR} onChange={(e) => setWForm({ ...wForm, avgHR: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Max HR (bpm)" value={wForm.maxHR} onChange={(e) => setWForm({ ...wForm, maxHR: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Elevation Gain (m)" value={wForm.elevationGain} onChange={(e) => setWForm({ ...wForm, elevationGain: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Cadence (spm)" value={wForm.cadence} onChange={(e) => setWForm({ ...wForm, cadence: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="RPE (1-10)" value={wForm.rpe} onChange={(e) => setWForm({ ...wForm, rpe: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <input type="number" placeholder="Power (W)" value={wForm.power} onChange={(e) => setWForm({ ...wForm, power: e.target.value })} className="bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" />
+              <textarea placeholder="Notes & fuel/hydration..." value={wForm.notes} onChange={(e) => setWForm({ ...wForm, notes: e.target.value })} className="col-span-2 bg-[#080B0F] border border-[#252C35] rounded-xl px-3 py-2" rows={2} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setWorkoutModalOpen(false)}>Cancel</Button><Button type="submit">Save Workout</Button></div>
+          </form>
+        </div>
+      )}
+
+      {/* CONFIRMATION MODAL */}
+      {confirmModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#111821] border border-[#252C35] rounded-2xl p-6 max-w-sm w-full space-y-3">
+            <h3 className="text-base font-bold text-[#F5F7FA]">{confirmModal.title}</h3>
+            <p className="text-xs text-[#929CAA]">{confirmModal.message}</p>
+            <div className="flex justify-end gap-2 pt-2"><Button variant="secondary" size="sm" onClick={() => setConfirmModal(null)}>Cancel</Button><Button variant="danger" size="sm" onClick={confirmModal.onConfirm}>Confirm</Button></div>
+          </div>
+        </div>
+      )}
+
+      {/* TOAST */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl border border-[#56C8F5]/50 bg-[#111821]/95 text-xs font-medium shadow-2xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-[#C5F36A]" /> {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}
