@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STRIDE | Triathlon & Athletic Performance OS</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#090D16',
+            panel: '#111827',
+            swim: '#00F0FF',
+            bike: '#FFB800',
+            run: '#FF2E63',
+            recovery: '#00E676',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #090D16;
+      color: #F3F4F6;
+      font-family: 'Inter', sans-serif;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(0, 240, 255, 0.06) 0%, transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(255, 184, 0, 0.05) 0%, transparent 38%),
+        radial-gradient(circle at 82% 88%, rgba(255, 46, 99, 0.06) 0%, transparent 40%),
+        radial-gradient(circle at 20% 85%, rgba(0, 230, 118, 0.04) 0%, transparent 35%);
+      overflow-x: hidden;
+    }
+
+    .glass-card {
+      background: rgba(17, 24, 39, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.38);
+      transition: border-color 0.25s ease, transform 0.25s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .neon-glow-cyan { box-shadow: 0 0 22px rgba(0, 240, 255, 0.28); }
+    .neon-glow-amber { box-shadow: 0 0 22px rgba(255, 184, 0, 0.28); }
+    .neon-glow-crimson { box-shadow: 0 0 22px rgba(255, 46, 99, 0.28); }
+    .neon-glow-emerald { box-shadow: 0 0 22px rgba(0, 230, 118, 0.28); }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090D16; }
+    ::-webkit-scrollbar-thumb { background: #1F2937; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #374151; }
+
+    /* Interactive SVG Muscle & Fat Layer Highlights */
+    .muscle-part {
+      transition: all 0.22s ease;
+      cursor: pointer;
+    }
+    .muscle-part:hover, .muscle-part.active {
+      fill: #00E676 !important;
+      filter: drop-shadow(0 0 9px rgba(0, 230, 118, 0.8));
+      stroke: #FFFFFF;
+      stroke-width: 1.5;
+    }
+
+    .fat-layer {
+      transition: all 0.22s ease;
+      cursor: pointer;
+    }
+    .fat-layer:hover, .fat-layer.active {
+      filter: brightness(1.22) drop-shadow(0 0 12px rgba(0, 240, 255, 0.45));
+      stroke: #FFFFFF;
+      stroke-width: 2;
+    }
+
+    .tab-pane { animation: fadeIn 0.28s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    input[type="range"] {
+      accent-color: #00F0FF;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container (No alert() / confirm()) -->
+  <div id="toast-container" class="fixed top-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. AUTH GATE (Password-Based Login / Signup / Continue as Guest)       -->
+  <!-- ===================================================================== -->
+  <div id="auth-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-obsidian/95 backdrop-blur-xl">
+    <div class="glass-card rounded-3xl w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 overflow-hidden border border-white/10">
+      <!-- Left Branding Panel -->
+      <div class="p-8 md:p-10 flex flex-col justify-between bg-gradient-to-br from-[#0F172A] via-[#090D16] to-[#111827] border-b md:border-b-0 md:border-r border-white/10 relative overflow-hidden">
+        <div class="absolute -top-24 -left-24 w-60 h-60 bg-swim/15 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-24 -right-24 w-60 h-60 bg-run/15 rounded-full blur-3xl"></div>
+        <div class="relative z-10">
+          <div class="flex items-center gap-3 mb-7">
+            <div class="w-12 h-12 rounded-2xl bg-[#0F172A] border border-white/15 flex items-center justify-center shadow-lg">
+              <!-- STRIDE Custom Geometric SVG Logo -->
+              <svg viewBox="0 0 40 40" class="w-8 h-8" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M8 28L18 8H24L14 28H8Z" fill="#00F0FF" />
+                <path d="M16 32L26 12H32L22 32H16Z" fill="#FFB800" />
+                <path d="M6 20H28L25 24H3L6 20Z" fill="#FF2E63" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="font-display font-bold text-2xl tracking-tight text-white">STRIDE</h1>
+              <p class="text-[11px] uppercase tracking-[0.22em] text-swim font-semibold">Performance OS</p>
+            </div>
+          </div>
+          <h2 class="font-display text-3xl font-bold text-white leading-tight mb-4">
+            A clean slate for your next PR.
+          </h2>
+          <p class="text-sm text-gray-400 leading-relaxed mb-6">
+            Your complete triathlon & athletic command center. Starts with zero fake data—every step, liter, workout, biomarker, and vision card is yours.
+          </p>
+        </div>
+        <div class="relative z-10 grid grid-cols-3 gap-3 text-center">
+          <div class="p-3 rounded-2xl bg-white/5 border border-swim/25">
+            <div class="text-swim font-display font-bold text-lg">SWIM</div>
+            <div class="text-[10px] text-gray-400 uppercase">Cyan Zone</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-white/5 border border-bike/25">
+            <div class="text-bike font-display font-bold text-lg">BIKE</div>
+            <div class="text-[10px] text-gray-400 uppercase">Amber Zone</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-white/5 border border-run/25">
+            <div class="text-run font-display font-bold text-lg">RUN</div>
+            <div class="text-[10px] text-gray-400 uppercase">Crimson Zone</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Auth Form Panel -->
+      <div class="p-8 md:p-10 flex flex-col justify-center">
+        <div class="flex gap-2 mb-6 p-1 rounded-2xl bg-white/5 border border-white/10">
+          <button id="auth-tab-login" onclick="switchAuthMode('login')" class="flex-1 py-2 rounded-xl text-sm font-semibold bg-white/10 text-white transition">Sign In</button>
+          <button id="auth-tab-signup" onclick="switchAuthMode('signup')" class="flex-1 py-2 rounded-xl text-sm font-semibold text-gray-400 hover:text-white transition">Create Profile</button>
+        </div>
+
+        <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+          <div id="signup-extra-fields" class="hidden space-y-3">
+            <div>
+              <label class="block text-xs text-gray-400 mb-1">Athlete Name</label>
+              <input type="text" id="auth-name" placeholder="Your name" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-swim" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Experience</label>
+                <select id="auth-level" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-swim">
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate" selected>Intermediate</option>
+                  <option value="Expert">Expert / Pro</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Primary Goal</label>
+                <input type="text" id="auth-goal" placeholder="e.g., Sprint Tri" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-swim" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Email Address</label>
+            <input type="email" id="auth-email" required placeholder="you@domain.com" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-swim" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Password</label>
+            <input type="password" id="auth-password" required minlength="6" placeholder="••••••••" class="w-full px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-swim" />
+          </div>
+
+          <button type="submit" id="auth-submit-btn" class="w-full py-3 rounded-xl font-semibold text-sm bg-gradient-to-r from-swim to-blue-500 text-obsidian hover:opacity-95 transition shadow-lg shadow-swim/20">
+            Enter Command Center
+          </button>
+        </form>
+
+        <div class="my-5 flex items-center gap-3">
+          <div class="flex-1 h-px bg-white/10"></div>
+          <span class="text-xs text-gray-500 uppercase">or explore now</span>
+          <div class="flex-1 h-px bg-white/10"></div>
+        </div>
+
+        <button onclick="enterGuestMode()" class="w-full py-3 rounded-xl font-semibold text-sm bg-white/5 hover:bg-white/10 border border-white/15 text-white transition flex items-center justify-center gap-2">
+          <i data-lucide="zap" class="w-4 h-4 text-bike"></i>
+          Continue as Guest
+        </button>
+        <p class="mt-3 text-[11px] text-center text-gray-500">Zero prerequisite data • Saves automatically via Firebase or browser</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN APPLICATION SHELL (Sidebar + Content Area)                     -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col lg:flex-row min-h-screen">
+    <!-- Mobile Top Header -->
+    <header class="lg:hidden flex items-center justify-between px-4 py-3 glass-card border-b border-white/10 sticky top-0 z-30">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#0F172A] border border-white/15 flex items-center justify-center">
+          <svg viewBox="0 0 40 40" class="w-6 h-6" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8 28L18 8H24L14 28H8Z" fill="#00F0FF" />
+            <path d="M16 32L26 12H32L22 32H16Z" fill="#FFB800" />
+            <path d="M6 20H28L25 24H3L6 20Z" fill="#FF2E63" />
+          </svg>
+        </div>
+        <span class="font-display font-bold text-lg text-white tracking-wide">STRIDE</span>
+      </div>
+      <button onclick="toggleMobileSidebar()" class="p-2 rounded-xl bg-white/5 text-gray-300 hover:text-white">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+    </header>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 glass-card border-r border-white/10 flex flex-col justify-between p-4 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 bg-obsidian/95 lg:bg-panel/80">
+      <div>
+        <div class="flex items-center justify-between mb-7 px-2 pt-1">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-[#0F172A] border border-white/15 flex items-center justify-center shadow-lg">
+              <svg viewBox="0 0 40 40" class="w-6 h-6" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M8 28L18 8H24L14 28H8Z" fill="#00F0FF" />
+                <path d="M16 32L26 12H32L22 32H16Z" fill="#FFB800" />
+                <path d="M6 20H28L25 24H3L6 20Z" fill="#FF2E63" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="font-display font-bold text-lg leading-none text-white tracking-wide">STRIDE</h1>
+              <span class="text-[10px] tracking-[0.2em] text-swim font-semibold">PERFORMANCE OS</span>
+            </div>
+          </div>
+          <button onclick="toggleMobileSidebar()" class="lg:hidden text-gray-400 hover:text-white">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <nav class="space-y-1.5" id="sidebar-nav">
+          <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition bg-swim/15 text-swim border border-swim/30">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+          </button>
+          <button data-tab="vision" onclick="switchTab('vision')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+            <i data-lucide="sparkles" class="w-4 h-4"></i> Vision Board
+          </button>
+          <button data-tab="calendar" onclick="switchTab('calendar')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+            <i data-lucide="calendar-days" class="w-4 h-4"></i> Year Planner
+          </button>
+          <button data-tab="muscles" onclick="switchTab('muscles')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+            <i data-lucide="dumbbell" class="w-4 h-4"></i> Muscle Diagram
+          </button>
+          <button data-tab="glossary" onclick="switchTab('glossary')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+            <i data-lucide="book-open" class="w-4 h-4"></i> Athlete Glossary
+          </button>
+          <button data-tab="health" onclick="switchTab('health')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+            <i data-lucide="heart-pulse" class="w-4 h-4"></i> Health & Labs
+          </button>
+          <button data-tab="coach" onclick="switchTab('coach')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+            <i data-lucide="bot" class="w-4 h-4"></i> AI Coach
+          </button>
+          <button data-tab="github" onclick="switchTab('github')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+            <i data-lucide="github" class="w-4 h-4"></i> GitHub Sync
+          </button>
+        </nav>
+      </div>
+
+      <!-- Bottom Athlete Profile Summary -->
+      <div class="pt-4 border-t border-white/10">
+        <div id="sync-status-pill" class="mb-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-[11px]">
+          <span class="text-gray-400 flex items-center gap-1.5">
+            <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-gray-500"></span>
+            GitHub Sync
+          </span>
+          <span id="sync-status-text" class="font-semibold text-gray-300">Idle</span>
+        </div>
+        <div class="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3 mb-2">
+          <div class="w-10 h-10 rounded-full bg-gradient-to-br from-recovery to-swim flex items-center justify-center font-display font-bold text-obsidian text-sm" id="profile-avatar">AT</div>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-white truncate" id="sidebar-user-name">Athlete</p>
+            <p class="text-[11px] text-gray-400 truncate" id="sidebar-user-meta">New Profile</p>
+          </div>
+        </div>
+        <button onclick="handleLogout()" class="w-full py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-run hover:bg-run/10 transition flex items-center justify-center gap-2">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full pb-24">
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: DASHBOARD (Starts completely clean at 0)                   -->
+      <!-- ================================================================= -->
+      <section id="tab-dashboard" class="tab-pane space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-swim font-semibold mb-1">Daily Command Center</p>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white">Welcome, <span id="dash-name">Athlete</span></h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openBiometricsModal()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 font-semibold text-xs sm:text-sm flex items-center gap-2 transition">
+              <i data-lucide="activity" class="w-4 h-4 text-recovery"></i> Log Vitals
+            </button>
+            <button onclick="openLogModal()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-swim to-blue-500 text-obsidian font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 hover:opacity-90 transition shadow-lg shadow-swim/20">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Quick Log Session
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Biometric Cards (Show — until logged) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div onclick="openBiometricsModal()" class="glass-card rounded-2xl p-5 border-l-4 border-l-recovery cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs text-gray-400 uppercase tracking-wider font-medium">HRV Status</span>
+              <i data-lucide="activity" class="w-4 h-4 text-recovery"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="dash-hrv" class="font-display text-3xl font-bold text-white">—</span>
+              <span class="text-xs text-gray-400">ms</span>
+              <span id="dash-hrv-badge" class="ml-auto text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-gray-400 font-medium">Tap to log</span>
+            </div>
+          </div>
+
+          <div onclick="openBiometricsModal()" class="glass-card rounded-2xl p-5 border-l-4 border-l-bike cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs text-gray-400 uppercase tracking-wider font-medium">VO2 Max</span>
+              <i data-lucide="flame" class="w-4 h-4 text-bike"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="dash-vo2" class="font-display text-3xl font-bold text-white">—</span>
+              <span class="text-xs text-gray-400">mL/kg/min</span>
+              <span id="dash-vo2-badge" class="ml-auto text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-gray-400 font-medium">Tap to log</span>
+            </div>
+          </div>
+
+          <div onclick="openBiometricsModal()" class="glass-card rounded-2xl p-5 border-l-4 border-l-run cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs text-gray-400 uppercase tracking-wider font-medium">Resting Heart Rate</span>
+              <i data-lucide="heart" class="w-4 h-4 text-run"></i>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="dash-rhr" class="font-display text-3xl font-bold text-white">—</span>
+              <span class="text-xs text-gray-400">bpm</span>
+              <span id="dash-rhr-badge" class="ml-auto text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-gray-400 font-medium">Tap to log</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Trackers Grid (Steps Ring, Water, Sleep) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Steps Progress Ring -->
+          <div class="glass-card rounded-3xl p-6 flex flex-col items-center text-center">
+            <div class="w-full flex items-center justify-between mb-4">
+              <h3 class="font-display font-semibold text-white">Daily Steps</h3>
+              <span class="text-xs text-gray-400">Goal: 12,000</span>
+            </div>
+            <div class="relative w-40 h-40 mb-5">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="52" stroke="rgba(255,255,255,0.08)" stroke-width="10" fill="none" />
+                <circle id="steps-ring" cx="60" cy="60" r="52" stroke="#00E676" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="326.73" stroke-dashoffset="326.73" class="transition-all duration-500" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="steps-count" class="font-display text-2xl font-bold text-white">0</span>
+                <span id="steps-pct" class="text-xs text-recovery font-medium">0%</span>
+              </div>
+            </div>
+            <div class="flex gap-2 w-full">
+              <button onclick="addSteps(500)" class="flex-1 py-2 rounded-xl bg-white/5 hover:bg-recovery/20 border border-white/10 text-xs font-semibold text-white transition">+500</button>
+              <button onclick="addSteps(1000)" class="flex-1 py-2 rounded-xl bg-recovery/15 hover:bg-recovery/25 border border-recovery/30 text-xs font-semibold text-recovery transition">+1,000</button>
+              <button onclick="resetSteps()" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-gray-400 transition" title="Reset"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+
+          <!-- Water Intake Tracker -->
+          <div class="glass-card rounded-3xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-semibold text-white flex items-center gap-2">
+                  <i data-lucide="droplets" class="w-4 h-4 text-swim"></i> Hydration
+                </h3>
+                <span id="water-label" class="text-xs font-semibold text-swim">0.00 / 3.5 L</span>
+              </div>
+              <div class="w-full h-4 rounded-full bg-white/10 overflow-hidden mb-5">
+                <div id="water-bar" class="h-full bg-gradient-to-r from-swim to-blue-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+              <div id="water-glasses" class="grid grid-cols-7 gap-2 mb-5"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="adjustWater(0.25)" class="py-2.5 rounded-xl bg-swim/15 hover:bg-swim/25 border border-swim/30 text-xs font-semibold text-swim transition">+250ml</button>
+              <button onclick="adjustWater(0.5)" class="py-2.5 rounded-xl bg-swim/25 hover:bg-swim/35 border border-swim/40 text-xs font-semibold text-swim transition">+500ml</button>
+              <button onclick="adjustWater(1.0)" class="py-2.5 rounded-xl bg-swim text-obsidian text-xs font-bold hover:opacity-90 transition">+1 L</button>
+            </div>
+          </div>
+
+          <!-- Sleep Logger -->
+          <div class="glass-card rounded-3xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-semibold text-white flex items-center gap-2">
+                  <i data-lucide="moon" class="w-4 h-4 text-purple-400"></i> Sleep Recovery
+                </h3>
+                <span id="sleep-score-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-white/5 text-gray-400 font-medium">Not logged</span>
+              </div>
+              <div class="text-center my-4">
+                <span id="sleep-hours-val" class="font-display text-4xl font-bold text-white">0</span>
+                <span class="text-sm text-gray-400 ml-1">hours</span>
+              </div>
+              <div class="space-y-4">
+                <div>
+                  <div class="flex justify-between text-xs text-gray-400 mb-1">
+                    <span>Duration</span>
+                    <span>0h – 12h</span>
+                  </div>
+                  <input type="range" id="sleep-hours-slider" min="0" max="12" step="0.5" value="0" oninput="updateSleepUI()" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs text-gray-400 mb-1">
+                    <span>Quality Rating</span>
+                    <span id="sleep-quality-label" class="text-purple-300">—</span>
+                  </div>
+                  <input type="range" id="sleep-quality-slider" min="0" max="5" step="1" value="0" oninput="updateSleepUI()" class="w-full" />
+                </div>
+              </div>
+            </div>
+            <button onclick="saveSleepLog()" class="mt-5 w-full py-2.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/30 text-xs font-semibold text-purple-200 transition">
+              Save Sleep Log
+            </button>
+          </div>
+        </div>
+
+        <!-- Weekly Mileage Summary & Recent Logged Sessions -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="glass-card rounded-3xl p-6">
+            <h3 class="font-display font-semibold text-white mb-5">Weekly Volume</h3>
+            <div class="space-y-5">
+              <div>
+                <div class="flex justify-between text-sm mb-1.5">
+                  <span class="text-swim font-medium flex items-center gap-2"><i data-lucide="waves" class="w-4 h-4"></i> Swim</span>
+                  <span id="mileage-swim-text" class="text-gray-300 font-semibold">0 / 6.0 km</span>
+                </div>
+                <div class="h-3 rounded-full bg-white/10 overflow-hidden">
+                  <div id="mileage-swim-bar" class="h-full bg-swim rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-sm mb-1.5">
+                  <span class="text-bike font-medium flex items-center gap-2"><i data-lucide="bike" class="w-4 h-4"></i> Bike</span>
+                  <span id="mileage-bike-text" class="text-gray-300 font-semibold">0 / 160 km</span>
+                </div>
+                <div class="h-3 rounded-full bg-white/10 overflow-hidden">
+                  <div id="mileage-bike-bar" class="h-full bg-bike rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-sm mb-1.5">
+                  <span class="text-run font-medium flex items-center gap-2"><i data-lucide="footprints" class="w-4 h-4"></i> Run</span>
+                  <span id="mileage-run-text" class="text-gray-300 font-semibold">0 / 40 km</span>
+                </div>
+                <div class="h-3 rounded-full bg-white/10 overflow-hidden">
+                  <div id="mileage-run-bar" class="h-full bg-run rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-3xl p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display font-semibold text-white">Recent Sessions</h3>
+              <button onclick="switchTab('calendar')" class="text-xs text-swim hover:underline">View Planner</button>
+            </div>
+            <div id="recent-sessions-list" class="space-y-2.5 max-h-56 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: VISION BOARD (Empty state inviting user pins)              -->
+      <!-- ================================================================= -->
+      <section id="tab-vision" class="tab-pane hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-bike font-semibold mb-1">Mindset & Motivation</p>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white">Athlete Vision Board</h2>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openRaceModal()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 transition">
+              <i data-lucide="timer" class="w-4 h-4 text-swim"></i> Set Race Countdown
+            </button>
+            <button onclick="openVisionModal()" class="px-5 py-2.5 rounded-xl bg-bike text-obsidian font-semibold text-xs sm:text-sm flex items-center gap-2 hover:opacity-90 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> Add Vision Card
+            </button>
+          </div>
+        </div>
+
+        <!-- Race Countdown Banner -->
+        <div id="race-countdown-banner" class="glass-card rounded-3xl p-6 bg-gradient-to-r from-[#111827] via-[#162033] to-[#111827] border border-swim/25 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div>
+            <span class="text-xs uppercase tracking-widest text-swim font-semibold">Primary A-Race Countdown</span>
+            <h3 class="font-display text-2xl font-bold text-white mt-1" id="race-name-display">No race set yet</h3>
+            <p class="text-sm text-gray-400 mt-1" id="race-target-display">Click "Set Race Countdown" to pin your target race date and finish goal.</p>
+          </div>
+          <div class="flex gap-3 text-center">
+            <div class="p-3 sm:p-4 rounded-2xl bg-black/40 border border-white/10 min-w-[70px]">
+              <div id="cd-days" class="font-display text-2xl sm:text-3xl font-bold text-swim">—</div>
+              <div class="text-[10px] uppercase text-gray-400">Days</div>
+            </div>
+            <div class="p-3 sm:p-4 rounded-2xl bg-black/40 border border-white/10 min-w-[70px]">
+              <div id="cd-hours" class="font-display text-2xl sm:text-3xl font-bold text-white">—</div>
+              <div class="text-[10px] uppercase text-gray-400">Hours</div>
+            </div>
+            <div class="p-3 sm:p-4 rounded-2xl bg-black/40 border border-white/10 min-w-[70px]">
+              <div id="cd-mins" class="font-display text-2xl sm:text-3xl font-bold text-white">—</div>
+              <div class="text-[10px] uppercase text-gray-400">Mins</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vision Board Grid -->
+        <div id="vision-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: FULL-YEAR WORKOUT PLANNER & CALENDAR                       -->
+      <!-- ================================================================= -->
+      <section id="tab-calendar" class="tab-pane hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-run font-semibold mb-1">Periodization & Scheduling</p>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white">Full-Year Workout Planner</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="cal-template-select" onchange="applyPlanTemplate(this.value)" class="px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-white focus:outline-none focus:border-swim">
+              <option value="">Add Template Week...</option>
+              <option value="Beginner">Beginner Sprint Week</option>
+              <option value="Intermediate">Intermediate 70.3 Week</option>
+              <option value="Expert">Expert Ironman Week</option>
+            </select>
+            <div class="flex items-center gap-1 bg-white/5 rounded-xl p-1 border border-white/10">
+              <button onclick="changeMonth(-1)" class="p-1.5 hover:bg-white/10 rounded-lg text-gray-300"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+              <span id="cal-month-label" class="px-3 text-sm font-display font-semibold text-white min-w-[130px] text-center">December 2026</span>
+              <button onclick="changeMonth(1)" class="p-1.5 hover:bg-white/10 rounded-lg text-gray-300"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-3 text-xs">
+          <span class="flex items-center gap-1.5 text-gray-300"><span class="w-2.5 h-2.5 rounded-full bg-swim"></span> Swim</span>
+          <span class="flex items-center gap-1.5 text-gray-300"><span class="w-2.5 h-2.5 rounded-full bg-bike"></span> Bike</span>
+          <span class="flex items-center gap-1.5 text-gray-300"><span class="w-2.5 h-2.5 rounded-full bg-run"></span> Run</span>
+          <span class="flex items-center gap-1.5 text-gray-300"><span class="w-2.5 h-2.5 rounded-full bg-recovery"></span> Strength</span>
+          <span class="flex items-center gap-1.5 text-gray-300"><span class="w-2.5 h-2.5 rounded-full bg-gray-500"></span> Rest</span>
+        </div>
+
+        <div class="glass-card rounded-3xl p-4 sm:p-6 overflow-x-auto">
+          <div class="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-gray-400 uppercase mb-3 min-w-[560px]">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+          </div>
+          <div id="calendar-grid" class="grid grid-cols-7 gap-2 min-w-[560px]"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 4: INTERACTIVE MUSCLE BODY DIAGRAM                            -->
+      <!-- ================================================================= -->
+      <section id="tab-muscles" class="tab-pane hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-recovery font-semibold mb-1">Strength & Anatomy</p>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white">Interactive Muscle Diagram</h2>
+          </div>
+          <div class="flex gap-2 p-1 rounded-xl bg-white/5 border border-white/10">
+            <button id="btn-front-body" onclick="toggleBodyView('front')" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-recovery text-obsidian transition">Front View</button>
+            <button id="btn-back-body" onclick="toggleBodyView('back')" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition">Back View</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-5 glass-card rounded-3xl p-6 flex flex-col items-center justify-center relative">
+            <p class="text-xs text-gray-400 mb-3">Hover or click any muscle group</p>
+            <!-- FRONT SVG -->
+            <svg id="svg-body-front" viewBox="0 0 240 440" class="w-full max-w-[260px] h-auto">
+              <circle cx="120" cy="40" r="24" fill="#1F2937" stroke="#374151" stroke-width="2" />
+              <rect x="110" y="64" width="20" height="16" rx="4" fill="#1F2937" />
+              <ellipse class="muscle-part" data-muscle="shoulders" cx="76" cy="95" rx="18" ry="15" fill="#2A3A52" />
+              <ellipse class="muscle-part" data-muscle="shoulders" cx="164" cy="95" rx="18" ry="15" fill="#2A3A52" />
+              <path class="muscle-part" data-muscle="chest" d="M88,88 Q120,82 152,88 L148,128 Q120,136 92,128 Z" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="biceps" x="58" y="112" width="18" height="48" rx="9" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="biceps" x="164" y="112" width="18" height="48" rx="9" fill="#2A3A52" />
+              <rect x="55" y="164" width="15" height="52" rx="7" fill="#1F2937" />
+              <rect x="170" y="164" width="15" height="52" rx="7" fill="#1F2937" />
+              <rect class="muscle-part" data-muscle="core" x="95" y="135" width="50" height="72" rx="10" fill="#2A3A52" />
+              <path d="M90,210 L150,210 L142,235 L98,235 Z" fill="#1F2937" />
+              <rect class="muscle-part active" data-muscle="quads" x="82" y="238" width="32" height="82" rx="14" fill="#2A3A52" />
+              <rect class="muscle-part active" data-muscle="quads" x="126" y="238" width="32" height="82" rx="14" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="calves" x="86" y="330" width="24" height="75" rx="11" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="calves" x="130" y="330" width="24" height="75" rx="11" fill="#2A3A52" />
+              <ellipse cx="96" cy="415" rx="14" ry="7" fill="#1F2937" />
+              <ellipse cx="144" cy="415" rx="14" ry="7" fill="#1F2937" />
+            </svg>
+            <!-- BACK SVG -->
+            <svg id="svg-body-back" viewBox="0 0 240 440" class="w-full max-w-[260px] h-auto hidden">
+              <circle cx="120" cy="40" r="24" fill="#1F2937" stroke="#374151" stroke-width="2" />
+              <rect x="110" y="64" width="20" height="16" rx="4" fill="#1F2937" />
+              <ellipse class="muscle-part" data-muscle="shoulders" cx="76" cy="95" rx="18" ry="15" fill="#2A3A52" />
+              <ellipse class="muscle-part" data-muscle="shoulders" cx="164" cy="95" rx="18" ry="15" fill="#2A3A52" />
+              <path class="muscle-part" data-muscle="lats" d="M84,88 L156,88 L146,162 L120,174 L94,162 Z" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="triceps" x="58" y="112" width="18" height="48" rx="9" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="triceps" x="164" y="112" width="18" height="48" rx="9" fill="#2A3A52" />
+              <rect x="55" y="164" width="15" height="52" rx="7" fill="#1F2937" />
+              <rect x="170" y="164" width="15" height="52" rx="7" fill="#1F2937" />
+              <rect class="muscle-part" data-muscle="core" x="98" y="176" width="44" height="28" rx="8" fill="#2A3A52" />
+              <ellipse class="muscle-part" data-muscle="glutes" cx="101" cy="222" rx="22" ry="20" fill="#2A3A52" />
+              <ellipse class="muscle-part" data-muscle="glutes" cx="139" cy="222" rx="22" ry="20" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="hamstrings" x="82" y="246" width="32" height="76" rx="14" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="hamstrings" x="126" y="246" width="32" height="76" rx="14" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="calves" x="86" y="330" width="24" height="75" rx="11" fill="#2A3A52" />
+              <rect class="muscle-part" data-muscle="calves" x="130" y="330" width="24" height="75" rx="11" fill="#2A3A52" />
+            </svg>
+          </div>
+
+          <div class="lg:col-span-7 glass-card rounded-3xl p-6 sm:p-8 space-y-5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs px-3 py-1 rounded-full bg-recovery/15 text-recovery font-semibold uppercase tracking-wider">Anatomy Reference</span>
+              <span class="text-xs text-gray-400">Interactive Guide</span>
+            </div>
+            <h3 id="muscle-title" class="font-display text-3xl font-bold text-white">Quadriceps (Quads)</h3>
+            <p id="muscle-role" class="text-sm text-gray-300 leading-relaxed">
+              Primary powerhouse for cycling pedal downstroke (12 to 5 o'clock), knee stabilization during running impact, and explosive flutter kicks in swimming.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              <div class="p-4 rounded-2xl bg-black/30 border border-white/10">
+                <div class="text-xs text-swim font-bold uppercase mb-2">Beginner</div>
+                <ul id="muscle-ex-beg" class="text-xs text-gray-300 space-y-1.5 list-disc list-inside">
+                  <li>Bodyweight Squats</li><li>Wall Sits</li><li>Step-Ups</li>
+                </ul>
+              </div>
+              <div class="p-4 rounded-2xl bg-black/30 border border-white/10">
+                <div class="text-xs text-bike font-bold uppercase mb-2">Intermediate</div>
+                <ul id="muscle-ex-int" class="text-xs text-gray-300 space-y-1.5 list-disc list-inside">
+                  <li>Goblet Squats</li><li>Walking Lunges</li><li>Bulgarian Split Squats</li>
+                </ul>
+              </div>
+              <div class="p-4 rounded-2xl bg-black/30 border border-white/10">
+                <div class="text-xs text-run font-bold uppercase mb-2">Expert</div>
+                <ul id="muscle-ex-exp" class="text-xs text-gray-300 space-y-1.5 list-disc list-inside">
+                  <li>Barbell Front Squats</li><li>Single-Leg Pistol Squats</li><li>Weighted Box Jumps</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 5: COMPREHENSIVE ATHLETE GLOSSARY                             -->
+      <!-- ================================================================= -->
+      <section id="tab-glossary" class="tab-pane hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-swim font-semibold mb-1">Knowledge Engine</p>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white">Athlete Glossary & Science Lab</h2>
+          </div>
+          <div class="relative w-full sm:w-72">
+            <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-3"></i>
+            <input id="glossary-search" type="text" oninput="renderGlossaryCards()" placeholder="Search Active Calories, VO2, HRV..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/40 border border-white/15 text-sm text-white focus:outline-none focus:border-swim" />
+          </div>
+        </div>
+
+        <!-- FEATURED: Interactive Active vs. Resting Calories (BMR -> TDEE) Tool -->
+        <div class="glass-card rounded-3xl p-6 sm:p-8 border border-bike/25 bg-gradient-to-br from-[#111827] via-[#0F172A] to-[#111827]">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div>
+              <span class="text-[11px] px-2.5 py-1 rounded-full bg-bike/15 text-bike font-bold uppercase tracking-wider">Interactive Comparison</span>
+              <h3 class="font-display text-xl sm:text-2xl font-bold text-white mt-2">Active Calories vs. Resting Calories (BMR → TDEE)</h3>
+              <p class="text-xs sm:text-sm text-gray-400 mt-1">Slide the controls to see how your baseline survival burn compares with daily movement and workouts.</p>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] uppercase text-gray-400">Total Daily Burn (TDEE)</div>
+              <div id="cal-tdee-total" class="font-display text-3xl font-bold text-white">2,450 <span class="text-sm font-normal text-gray-400">kcal</span></div>
+            </div>
+          </div>
+
+          <!-- Glowing Stacked Comparison Bar -->
+          <div class="w-full h-9 rounded-2xl bg-black/50 overflow-hidden flex border border-white/10 mb-4 p-1 gap-1">
+            <div id="bar-bmr" class="h-full bg-gradient-to-r from-blue-500 to-swim rounded-xl transition-all duration-300 flex items-center justify-center text-[11px] font-bold text-obsidian overflow-hidden whitespace-nowrap" style="width: 65%">Resting (BMR)</div>
+            <div id="bar-neat" class="h-full bg-gradient-to-r from-recovery to-emerald-400 rounded-xl transition-all duration-300 flex items-center justify-center text-[11px] font-bold text-obsidian overflow-hidden whitespace-nowrap" style="width: 15%">NEAT</div>
+            <div id="bar-workout" class="h-full bg-gradient-to-r from-bike to-run rounded-xl transition-all duration-300 flex items-center justify-center text-[11px] font-bold text-obsidian overflow-hidden whitespace-nowrap" style="width: 20%">Workout</div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mt-5">
+            <div class="p-4 rounded-2xl bg-black/30 border border-white/10">
+              <div class="flex justify-between text-xs mb-2">
+                <span class="text-swim font-semibold">Resting Calories (BMR)</span>
+                <span id="val-bmr" class="text-white font-bold">1,600 kcal</span>
+              </div>
+              <input type="range" id="slider-bmr" min="1100" max="2600" step="50" value="1600" oninput="updateCalorieLab()" class="w-full" />
+              <p class="text-[11px] text-gray-400 mt-2">Calories burned at complete rest just to run your heart, brain, lungs, and cells.</p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-black/30 border border-white/10">
+              <div class="flex justify-between text-xs mb-2">
+                <span class="text-recovery font-semibold">Daily Movement (NEAT)</span>
+                <span id="val-neat" class="text-white font-bold">350 kcal</span>
+              </div>
+              <input type="range" id="slider-neat" min="100" max="1000" step="50" value="350" oninput="updateCalorieLab()" class="w-full" />
+              <p class="text-[11px] text-gray-400 mt-2">Walking, standing, fidgeting, and non-exercise daily activity.</p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-black/30 border border-white/10">
+              <div class="flex justify-between text-xs mb-2">
+                <span class="text-bike font-semibold">Workout Active Burn</span>
+                <span id="val-workout" class="text-white font-bold">500 kcal</span>
+              </div>
+              <input type="range" id="slider-workout" min="0" max="2500" step="50" value="500" oninput="updateCalorieLab()" class="w-full" />
+              <p class="text-[11px] text-gray-400 mt-2">Intentional Swim, Bike, Run, and Strength training calories.</p>
+            </div>
+          </div>
+          <div class="mt-4 p-3.5 rounded-2xl bg-swim/10 border border-swim/25 text-xs text-gray-200 flex flex-wrap items-center justify-between gap-2">
+            <span><strong>Active vs. Resting Split:</strong> <span id="cal-split-text" class="text-swim font-semibold">65% Resting • 35% Active</span></span>
+            <span class="text-gray-400">Formula: TDEE = Resting (BMR) + Active (NEAT + Workout)</span>
+          </div>
+        </div>
+
+        <!-- Category Filter Chips -->
+        <div class="flex flex-wrap gap-2" id="glossary-filters">
+          <button onclick="setGlossaryCategory('All')" class="gl-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-swim text-obsidian transition">All</button>
+          <button onclick="setGlossaryCategory('Energy & Metabolism')" class="gl-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10 transition">Energy & Metabolism</button>
+          <button onclick="setGlossaryCategory('Triathlon Metrics')" class="gl-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10 transition">Triathlon Metrics</button>
+          <button onclick="setGlossaryCategory('Body Composition')" class="gl-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10 transition">Body Composition</button>
+          <button onclick="setGlossaryCategory('Recovery & Sleep')" class="gl-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10 transition">Recovery & Sleep</button>
+          <button onclick="setGlossaryCategory('Nutrition & Hydration')" class="gl-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10 transition">Nutrition & Hydration</button>
+        </div>
+
+        <!-- Searchable Glossary Cards Grid -->
+        <div id="glossary-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+        <!-- Interactive Body Composition & Tissue Layers Cross-Section -->
+        <div class="pt-4">
+          <h3 class="font-display text-xl font-bold text-white mb-4 flex items-center gap-2">
+            <i data-lucide="layers" class="w-5 h-5 text-bike"></i> Interactive Tissue & Fat Layers Cross-Section
+          </h3>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-6 glass-card rounded-3xl p-6">
+              <p class="text-xs text-gray-400 mb-4 text-center">Hover or click any anatomical layer below</p>
+              <svg viewBox="0 0 460 340" class="w-full h-auto rounded-2xl overflow-hidden border border-white/10">
+                <rect class="fat-layer active" data-layer="skin" x="0" y="0" width="460" height="48" fill="#D4A373" />
+                <text x="20" y="29" fill="#090D16" font-family="Space Grotesk" font-weight="700" font-size="14" pointer-events="none">1. Epidermis & Dermis (Skin)</text>
+                <rect class="fat-layer" data-layer="subcutaneous" x="0" y="48" width="460" height="72" fill="#FFB800" />
+                <circle cx="80" cy="84" r="10" fill="#FFE082" opacity="0.5" pointer-events="none" />
+                <circle cx="190" cy="75" r="13" fill="#FFE082" opacity="0.5" pointer-events="none" />
+                <circle cx="310" cy="92" r="11" fill="#FFE082" opacity="0.5" pointer-events="none" />
+                <circle cx="400" cy="78" r="9" fill="#FFE082" opacity="0.5" pointer-events="none" />
+                <text x="20" y="90" fill="#090D16" font-family="Space Grotesk" font-weight="700" font-size="14" pointer-events="none">2. Subcutaneous Fat (Energy Reserve)</text>
+                <rect class="fat-layer" data-layer="muscle" x="0" y="120" width="460" height="82" fill="#FF2E63" />
+                <line x1="0" y1="140" x2="460" y2="140" stroke="#991B3B" stroke-width="2" opacity="0.4" pointer-events="none" />
+                <line x1="0" y1="162" x2="460" y2="162" stroke="#991B3B" stroke-width="2" opacity="0.4" pointer-events="none" />
+                <line x1="0" y1="184" x2="460" y2="184" stroke="#991B3B" stroke-width="2" opacity="0.4" pointer-events="none" />
+                <text x="20" y="166" fill="#FFFFFF" font-family="Space Grotesk" font-weight="700" font-size="14" pointer-events="none">3. Skeletal Muscle Tissue</text>
+                <rect class="fat-layer" data-layer="visceral" x="0" y="202" width="460" height="68" fill="#F97316" />
+                <text x="20" y="241" fill="#090D16" font-family="Space Grotesk" font-weight="700" font-size="14" pointer-events="none">4. Visceral Fat (Deep Organ Cushion)</text>
+                <rect class="fat-layer" data-layer="bone" x="0" y="270" width="460" height="70" fill="#CBD5E1" />
+                <text x="20" y="310" fill="#090D16" font-family="Space Grotesk" font-weight="700" font-size="14" pointer-events="none">5. Bone Density & Structural Frame</text>
+              </svg>
+            </div>
+            <div class="lg:col-span-6 glass-card rounded-3xl p-6 sm:p-8 space-y-4">
+              <span id="layer-badge" class="text-xs px-3 py-1 rounded-full bg-swim/15 text-swim font-semibold uppercase tracking-wider">Layer 1 of 5</span>
+              <h3 id="layer-title" class="font-display text-2xl sm:text-3xl font-bold text-white">Epidermis & Dermis (Skin)</h3>
+              <p id="layer-desc" class="text-sm text-gray-300 leading-relaxed">
+                Your body's primary protective barrier and thermoregulation engine. During long triathlon sessions, sweat glands in the dermis dissipate core heat so your muscles keep performing.
+              </p>
+              <div class="p-4 rounded-2xl bg-black/30 border border-white/10">
+                <div class="text-xs text-gray-400 uppercase font-semibold mb-1">Healthy Athlete Range / Status</div>
+                <div id="layer-range" class="text-sm text-white font-semibold">Hydrated, UV-protected, elastic recovery</div>
+              </div>
+              <div class="p-4 rounded-2xl bg-recovery/10 border border-recovery/25">
+                <div class="text-xs text-recovery uppercase font-semibold mb-2">Evidence-Based Optimization</div>
+                <ul id="layer-tips" class="text-xs text-gray-200 space-y-1.5 list-disc list-inside">
+                  <li>Hydrate with electrolytes before, during, and after workouts.</li>
+                  <li>Wear breathable UV-protective apparel for outdoor rides/runs.</li>
+                  <li>Prioritize collagen-rich nutrition and Vitamin C.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 6: HEALTH, BIOMETRICS, BLOOD REPORTS & MEDICINES (Empty)      -->
+      <!-- ================================================================= -->
+      <section id="tab-health" class="tab-pane hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-run font-semibold mb-1">Medical & Longevity</p>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white">Health, Labs & Supplements</h2>
+          </div>
+          <button onclick="openBiometricsModal()" class="px-4 py-2.5 rounded-xl bg-recovery/15 hover:bg-recovery/25 border border-recovery/30 text-recovery font-semibold text-xs sm:text-sm flex items-center gap-2 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i> Log HRV / VO2 Entry
+          </button>
+        </div>
+
+        <!-- Trends Charts (Populate as user logs entries) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="glass-card rounded-3xl p-6">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-display font-semibold text-white">HRV Trend (ms)</h3>
+              <span id="hrv-chart-meta" class="text-xs text-gray-400">No entries yet</span>
+            </div>
+            <div id="hrv-chart-container" class="h-28 flex items-center justify-center rounded-2xl bg-black/25 border border-dashed border-white/10 text-xs text-gray-500">
+              Log your first HRV reading to plot your trend line
+            </div>
+          </div>
+          <div class="glass-card rounded-3xl p-6">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-display font-semibold text-white">VO2 Max Progression</h3>
+              <span id="vo2-chart-meta" class="text-xs text-gray-400">No entries yet</span>
+            </div>
+            <div id="vo2-chart-container" class="h-28 flex items-center justify-center rounded-2xl bg-black/25 border border-dashed border-white/10 text-xs text-gray-500">
+              Log your first VO2 Max reading to track progression
+            </div>
+          </div>
+        </div>
+
+        <!-- Blood Reports & Medicines Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="glass-card rounded-3xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-semibold text-white">Blood Report Biomarkers</h3>
+              <button onclick="openBloodModal()" class="text-xs px-3 py-1.5 rounded-lg bg-run/20 text-run hover:bg-run/30 font-semibold transition">+ Add Marker</button>
+            </div>
+            <div id="blood-reports-list" class="space-y-2.5"></div>
+          </div>
+
+          <div class="glass-card rounded-3xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-semibold text-white">Daily Medicines & Supplements</h3>
+              <button onclick="openMedModal()" class="text-xs px-3 py-1.5 rounded-lg bg-swim/20 text-swim hover:bg-swim/30 font-semibold transition">+ Add Item</button>
+            </div>
+            <div id="medicines-list" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 7: DEDICATED AI COACH TAB                                     -->
+      <!-- ================================================================= -->
+      <section id="tab-coach" class="tab-pane hidden space-y-6">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-swim font-semibold mb-1">Gemini AI Powered</p>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-white">STRIDE AI Coach</h2>
+          <p class="text-sm text-gray-400 mt-1">Try commands like <span class="text-swim">"Log a 5km run today"</span>, <span class="text-bike">"Add 500ml water"</span>, or <span class="text-recovery">"Schedule a 45-min swim tomorrow"</span></p>
+        </div>
+
+        <div class="glass-card rounded-3xl flex flex-col h-[520px] overflow-hidden">
+          <div id="coach-messages" class="flex-1 p-5 overflow-y-auto space-y-4">
+            <div class="flex gap-3">
+              <div class="w-8 h-8 rounded-full bg-swim/20 text-swim flex items-center justify-center shrink-0"><i data-lucide="bot" class="w-4 h-4"></i></div>
+              <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-sm text-gray-200 max-w-xl">
+                Hey athlete! Your STRIDE dashboard is starting fresh at <strong>0</strong>. Ask me anything about triathlon, active vs. resting calories, strength training, or recovery—or tell me to <strong>log a workout</strong> or <strong>add water</strong> and I'll update your stats automatically!
+              </div>
+            </div>
+          </div>
+          <form onsubmit="handleChatSubmit(event, 'coach-input')" class="p-4 border-t border-white/10 bg-black/30 flex gap-2">
+            <input id="coach-input" type="text" placeholder="Ask a question or type 'Log a 5km run today'..." class="flex-1 px-4 py-2.5 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-swim" />
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-swim text-obsidian font-semibold text-sm hover:opacity-90 transition flex items-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i> Send
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 8: GITHUB AUTO-SYNC TERMINAL                                  -->
+      <!-- ================================================================= -->
+      <section id="tab-github" class="tab-pane hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-swim font-semibold mb-1">Repository Integration</p>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-white flex items-center gap-2.5">
+              <i data-lucide="terminal" class="w-6 h-6 text-swim"></i> GitHub Auto-Sync Terminal
+            </h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="pullFromGitHub()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 transition">
+              <i data-lucide="download-cloud" class="w-4 h-4 text-bike"></i> Pull Profiles
+            </button>
+            <button onclick="pushToGitHub(false)" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-swim to-blue-500 text-obsidian font-semibold text-xs sm:text-sm flex items-center gap-2 hover:opacity-90 transition shadow-lg shadow-swim/20">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i> Push / Sync Now
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Config Form -->
+          <div class="lg:col-span-5 glass-card rounded-3xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-semibold text-white">Sync Configuration</h3>
+              <span class="text-[10px] px-2.5 py-1 rounded-full bg-run/15 text-run border border-run/30 font-semibold uppercase tracking-wider">Session-Only Token</span>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-bike/10 border border-bike/25 text-[11px] text-amber-200 leading-relaxed flex gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-bike shrink-0 mt-0.5"></i>
+              <span>Security Notice: Your GitHub Personal Access Token is stored strictly in <strong>sessionStorage</strong> (cleared when you close the tab). Never commit tokens to a public repository.</span>
+            </div>
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">GitHub Repository (owner/repo)</label>
+                <input id="gh-repo" type="text" placeholder="username/stride-app" oninput="updateGitCliHelper()" class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-swim" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-gray-400 mb-1">Branch</label>
+                  <input id="gh-branch" type="text" value="main" oninput="updateGitCliHelper()" class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-swim" />
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-400 mb-1">File Path in Repo</label>
+                  <input id="gh-path" type="text" value="profiles/stride_profiles.json" oninput="updateGitCliHelper()" class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-swim" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Personal Access Token (PAT)</label>
+                <input id="gh-token" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" oninput="saveGitHubConfig()" class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-swim font-mono" />
+              </div>
+            </div>
+
+            <!-- Auto-Sync Toggle -->
+            <div class="p-3.5 rounded-2xl bg-black/30 border border-white/10 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold text-white">Auto-Sync on Every Change</div>
+                <div class="text-[11px] text-gray-400">Debounced 2s after updates</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="gh-autosync" type="checkbox" onchange="saveGitHubConfig()" class="sr-only peer" />
+                <div class="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-swim"></div>
+              </label>
+            </div>
+
+            <button onclick="testGitHubConnection()" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-swim transition flex items-center justify-center gap-2">
+              <i data-lucide="plug-zap" class="w-4 h-4"></i> Test Connection
+            </button>
+          </div>
+
+          <!-- Terminal Console + CLI Helper -->
+          <div class="lg:col-span-7 space-y-5">
+            <div class="glass-card rounded-3xl overflow-hidden border border-white/15 bg-[#05080F]">
+              <div class="px-4 py-3 bg-white/5 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-run"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-bike"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-recovery"></span>
+                  <span class="ml-2 text-xs font-mono text-gray-400">stride-sync@github:~</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="copySyncLogs()" class="text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 transition flex items-center gap-1">
+                    <i data-lucide="copy" class="w-3 h-3"></i> Copy
+                  </button>
+                  <button onclick="clearSyncLogs()" class="text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 transition flex items-center gap-1">
+                    <i data-lucide="trash-2" class="w-3 h-3"></i> Clear
+                  </button>
+                </div>
+              </div>
+              <div id="gh-terminal" class="p-4 h-72 overflow-y-auto font-mono text-xs space-y-1.5 text-gray-300">
+                <div class="text-gray-500">[ready] STRIDE GitHub Sync Console initialized. Enter your repo & token to begin.</div>
+              </div>
+            </div>
+
+            <!-- Copy git CLI commands helper -->
+            <div class="glass-card rounded-3xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="font-display font-semibold text-sm text-white flex items-center gap-2">
+                  <i data-lucide="git-branch" class="w-4 h-4 text-recovery"></i> Quick Git CLI Commands
+                </h4>
+                <button onclick="copyGitCliCommands()" class="text-xs px-3 py-1.5 rounded-lg bg-recovery/15 hover:bg-recovery/25 border border-recovery/30 text-recovery font-semibold transition flex items-center gap-1.5">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy CLI
+                </button>
+              </div>
+              <pre id="gh-cli-preview" class="p-3.5 rounded-2xl bg-black/50 border border-white/10 font-mono text-[11px] text-swim overflow-x-auto leading-relaxed">git init
+git add index.html
+git commit -m "feat: STRIDE performance OS"
+git branch -M main
+git remote add origin https://github.com/username/stride-app.git
+git push -u origin main</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS                                                                -->
+  <!-- ===================================================================== -->
+  <div id="modal-overlay" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <!-- Quick Log Session Modal -->
+    <div id="modal-log" class="hidden glass-card rounded-3xl w-full max-w-md p-6 border border-white/15">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-display font-bold text-lg text-white">Log Training Session</h3>
+        <button onclick="closeModals()" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitQuickLog(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Discipline</label>
+          <select id="log-type" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm">
+            <option value="Swim">Swim</option>
+            <option value="Bike">Bike</option>
+            <option value="Run" selected>Run</option>
+            <option value="Strength">Strength</option>
+            <option value="Rest">Rest</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Distance (km)</label>
+            <input type="number" step="0.1" id="log-dist" value="0" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Duration (min)</label>
+            <input type="number" id="log-dur" value="45" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Notes / Title</label>
+          <input type="text" id="log-title" placeholder="e.g., Zone 2 Aerobic" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-swim text-obsidian font-semibold text-sm mt-2">Save Session</button>
+      </form>
+    </div>
+
+    <!-- Log Vitals (HRV / VO2 / RHR) Modal -->
+    <div id="modal-biometrics" class="hidden glass-card rounded-3xl w-full max-w-md p-6 border border-white/15">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-display font-bold text-lg text-white">Log Vitals</h3>
+        <button onclick="closeModals()" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitBiometrics(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">HRV (ms)</label>
+          <input type="number" id="bio-hrv" placeholder="e.g., 72" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">VO2 Max (mL/kg/min)</label>
+          <input type="number" step="0.1" id="bio-vo2" placeholder="e.g., 54" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Resting Heart Rate (bpm)</label>
+          <input type="number" id="bio-rhr" placeholder="e.g., 50" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-recovery text-obsidian font-semibold text-sm mt-2">Update Biometrics</button>
+      </form>
+    </div>
+
+    <!-- Set Race Countdown Modal -->
+    <div id="modal-race" class="hidden glass-card rounded-3xl w-full max-w-md p-6 border border-white/15">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-display font-bold text-lg text-white">Set Race Countdown</h3>
+        <button onclick="closeModals()" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitRaceCountdown(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Race Name</label>
+          <input type="text" id="race-input-name" required placeholder="e.g., Ironman 70.3 Goa" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Race Date</label>
+          <input type="date" id="race-input-date" required class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Target Finish Time (Optional)</label>
+          <input type="text" id="race-input-target" placeholder="e.g., Sub 5:30:00" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-swim text-obsidian font-semibold text-sm mt-2">Save Countdown</button>
+      </form>
+    </div>
+
+    <!-- Add Vision Card Modal -->
+    <div id="modal-vision" class="hidden glass-card rounded-3xl w-full max-w-md p-6 border border-white/15">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-display font-bold text-lg text-white">Add Vision Card</h3>
+        <button onclick="closeModals()" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitVisionCard(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Category</label>
+          <select id="vis-cat" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm">
+            <option value="Swim">Swim</option>
+            <option value="Bike">Bike</option>
+            <option value="Run">Run</option>
+            <option value="Strength">Strength</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Goal / Headline</label>
+          <input type="text" id="vis-title" required placeholder="e.g., Finish my first Sprint Triathlon" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Quote / Why it matters</label>
+          <textarea id="vis-quote" rows="2" placeholder="Discipline builds confidence." class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm"></textarea>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-bike text-obsidian font-semibold text-sm mt-2">Pin to Board</button>
+      </form>
+    </div>
+
+    <!-- Add Blood Report Modal -->
+    <div id="modal-blood" class="hidden glass-card rounded-3xl w-full max-w-md p-6 border border-white/15">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-display font-bold text-lg text-white">Add Blood Biomarker</h3>
+        <button onclick="closeModals()" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitBloodMarker(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Marker Name</label>
+          <input type="text" id="blood-name" required placeholder="e.g., Ferritin" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Value & Unit</label>
+            <input type="text" id="blood-val" required placeholder="88 ng/mL" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Status</label>
+            <select id="blood-status" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm">
+              <option value="Optimal">Optimal</option>
+              <option value="Normal">Normal</option>
+              <option value="Low">Low</option>
+              <option value="High">High</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-run text-white font-semibold text-sm mt-2">Save Marker</button>
+      </form>
+    </div>
+
+    <!-- Add Medicine Modal -->
+    <div id="modal-med" class="hidden glass-card rounded-3xl w-full max-w-md p-6 border border-white/15">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-display font-bold text-lg text-white">Add Supplement / Medicine</h3>
+        <button onclick="closeModals()" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitMed(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Name</label>
+          <input type="text" id="med-name" required placeholder="e.g., Magnesium Glycinate" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Dosage</label>
+            <input type="text" id="med-dose" required placeholder="400 mg" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Timing</label>
+            <input type="text" id="med-time" required placeholder="Evening" class="w-full px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 text-white text-sm" />
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-swim text-obsidian font-semibold text-sm mt-2">Add to Schedule</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Floating Quick AI Chat Button -->
+  <button id="fab-chat" onclick="switchTab('coach')" class="fixed bottom-5 right-5 z-40 w-14 h-14 rounded-full bg-gradient-to-tr from-swim to-blue-500 text-obsidian shadow-2xl neon-glow-cyan flex items-center justify-center hover:scale-105 transition hidden">
+    <i data-lucide="bot" class="w-6 h-6"></i>
+  </button>
+
+  <!-- Firebase Auth Module (Optional env config) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+    window.fbAuth = null;
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        const cfg = JSON.parse(__firebase_config);
+        const app = initializeApp(cfg);
+        window.fbAuth = getAuth(app);
+      }
+    } catch (e) {}
+
+    window.fbSignIn = signInWithEmailAndPassword;
+    window.fbSignUp = createUserWithEmailAndPassword;
+    window.fbSignOut = signOut;
+  </script>
+
+  <script>
+    // ---------------- CLEAN DEFAULT STATE (ZERO FAKE DATA) ----------------
+    const STORAGE_KEY = 'stride_athlete_state_v2';
+    const defaultState = () => ({
+      authMode: 'login',
+      user: { name: 'Athlete', email: '', level: 'Beginner', goal: 'Set Goal' },
+      steps: 0,
+      stepsGoal: 12000,
+      water: 0,
+      waterGoal: 3.5,
+      sleepHours: 0,
+      sleepQuality: 0,
+      hrvHistory: [],
+      vo2History: [],
+      rhr: null,
+      mileage: {
+        Swim: { current: 0, goal: 6.0 },
+        Bike: { current: 0, goal: 160 },
+        Run: { current: 0, goal: 40 },
+      },
+      sessions: [],
+      visionCards: [],
+      race: { name: '', date: '', target: '' },
+      bloodReports: [],
+      medicines: [],
+      calYear: 2026,
+      calMonth: 11, // December
+    });
+
+    let appState = loadState();
+    let activeGlossaryCat = 'All';
+    let ghSyncTimer = null;
+    let ghFileSha = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return { ...defaultState(), ...JSON.parse(raw) };
+      } catch (e) {}
+      return defaultState();
+    }
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+      scheduleAutoSync();
+    }
+
+    // ---------------- GITHUB AUTO-SYNC TERMINAL ----------------
+    const GH_CFG_KEY = 'stride_gh_config_v1';
+    const GH_TOKEN_KEY = 'stride_gh_pat_session';
+
+    function loadGitHubConfig() {
+      try {
+        const cfg = JSON.parse(localStorage.getItem(GH_CFG_KEY) || '{}');
+        const repoEl = document.getElementById('gh-repo');
+        const branchEl = document.getElementById('gh-branch');
+        const pathEl = document.getElementById('gh-path');
+        const autoEl = document.getElementById('gh-autosync');
+        const tokenEl = document.getElementById('gh-token');
+        if (repoEl && cfg.repo) repoEl.value = cfg.repo;
+        if (branchEl && cfg.branch) branchEl.value = cfg.branch;
+        if (pathEl && cfg.path) pathEl.value = cfg.path;
+        if (autoEl && typeof cfg.autoSync === 'boolean') autoEl.checked = cfg.autoSync;
+        if (tokenEl) tokenEl.value = sessionStorage.getItem(GH_TOKEN_KEY) || '';
+        updateGitCliHelper();
+      } catch (e) {}
+    }
+
+    function saveGitHubConfig() {
+      const repo = document.getElementById('gh-repo')?.value.trim() || '';
+      const branch = document.getElementById('gh-branch')?.value.trim() || 'main';
+      const path = document.getElementById('gh-path')?.value.trim() || 'profiles/stride_profiles.json';
+      const autoSync = Boolean(document.getElementById('gh-autosync')?.checked);
+      const token = document.getElementById('gh-token')?.value.trim() || '';
+      try {
+        localStorage.setItem(GH_CFG_KEY, JSON.stringify({ repo, branch, path, autoSync }));
+        if (token) sessionStorage.setItem(GH_TOKEN_KEY, token);
+        else sessionStorage.removeItem(GH_TOKEN_KEY);
+      } catch (e) {}
+      updateGitCliHelper();
+    }
+
+    function getGitHubConfig() {
+      return {
+        repo: (document.getElementById('gh-repo')?.value || '').trim(),
+        branch: (document.getElementById('gh-branch')?.value || 'main').trim(),
+        path: (document.getElementById('gh-path')?.value || 'profiles/stride_profiles.json').trim(),
+        token: (document.getElementById('gh-token')?.value || sessionStorage.getItem(GH_TOKEN_KEY) || '').trim(),
+        autoSync: Boolean(document.getElementById('gh-autosync')?.checked),
+      };
+    }
+
+    function setSyncStatus(status) {
+      const dot = document.getElementById('sync-status-dot');
+      const text = document.getElementById('sync-status-text');
+      if (!dot || !text) return;
+      const map = {
+        Idle: { dot: 'bg-gray-500', text: 'text-gray-300' },
+        Syncing: { dot: 'bg-bike animate-pulse', text: 'text-bike' },
+        Synced: { dot: 'bg-recovery', text: 'text-recovery' },
+        Error: { dot: 'bg-run', text: 'text-run' },
+      };
+      const s = map[status] || map.Idle;
+      dot.className = `w-2 h-2 rounded-full ${s.dot}`;
+      text.className = `font-semibold ${s.text}`;
+      text.textContent = status;
+    }
+
+    function ghLog(msg, level = 'info') {
+      const term = document.getElementById('gh-terminal');
+      if (!term) return;
+      const time = new Date().toLocaleTimeString();
+      const color = { info: 'text-gray-300', ok: 'text-recovery', warn: 'text-bike', err: 'text-run' }[level] || 'text-gray-300';
+      const line = document.createElement('div');
+      line.className = color;
+      line.textContent = `[${time}] ${msg}`;
+      term.appendChild(line);
+      term.scrollTop = term.scrollHeight;
+    }
+
+    function clearSyncLogs() {
+      const term = document.getElementById('gh-terminal');
+      if (term) term.innerHTML = '<div class="text-gray-500">[cleared] Console cleared.</div>';
+    }
+
+    function copyTextFallback(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'recovery');
+      } catch (e) {
+        showToast('Could not copy automatically', 'run');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function copySyncLogs() {
+      const term = document.getElementById('gh-terminal');
+      if (term) copyTextFallback(term.innerText, 'Terminal logs copied!');
+    }
+
+    function updateGitCliHelper() {
+      saveGitHubConfigSilent();
+      const repo = document.getElementById('gh-repo')?.value.trim() || 'username/stride-app';
+      const branch = document.getElementById('gh-branch')?.value.trim() || 'main';
+      const pre = document.getElementById('gh-cli-preview');
+      if (!pre) return;
+      pre.textContent = `git init
+git add index.html
+git commit -m "feat: STRIDE performance OS"
+git branch -M ${branch}
+git remote add origin https://github.com/${repo}.git
+git push -u origin ${branch}`;
+    }
+
+    function saveGitHubConfigSilent() {
+      try {
+        const repo = document.getElementById('gh-repo')?.value.trim() || '';
+        const branch = document.getElementById('gh-branch')?.value.trim() || 'main';
+        const path = document.getElementById('gh-path')?.value.trim() || 'profiles/stride_profiles.json';
+        const autoSync = Boolean(document.getElementById('gh-autosync')?.checked);
+        localStorage.setItem(GH_CFG_KEY, JSON.stringify({ repo, branch, path, autoSync }));
+      } catch (e) {}
+    }
+
+    function copyGitCliCommands() {
+      const pre = document.getElementById('gh-cli-preview');
+      if (pre) copyTextFallback(pre.textContent, 'Git CLI commands copied!');
+    }
+
+    function utf8ToBase64(str) {
+      return btoa(unescape(encodeURIComponent(str)));
+    }
+    function base64ToUtf8(b64) {
+      return decodeURIComponent(escape(atob(b64.replace(/\s/g, ''))));
+    }
+
+    async function testGitHubConnection() {
+      saveGitHubConfig();
+      const cfg = getGitHubConfig();
+      if (!cfg.repo || !cfg.repo.includes('/')) {
+        ghLog('Error: Enter a valid repository (e.g., username/repo-name).', 'err');
+        setSyncStatus('Error');
+        return false;
+      }
+      if (!cfg.token) {
+        ghLog('Error: Paste a GitHub Personal Access Token (PAT) first.', 'err');
+        setSyncStatus('Error');
+        return false;
+      }
+      setSyncStatus('Syncing');
+      ghLog(`GET /repos/${cfg.repo} ...`);
+      try {
+        const headers = { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github+json' };
+        const repoRes = await fetch(`https://api.github.com/repos/${cfg.repo}`, { headers });
+        if (!repoRes.ok) throw new Error(`Repo check failed (${repoRes.status})`);
+        ghLog(`Connected to ${cfg.repo}. Checking ${cfg.path} on branch "${cfg.branch}"...`, 'ok');
+
+        const fileRes = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${cfg.path}?ref=${encodeURIComponent(cfg.branch)}`, { headers });
+        if (fileRes.ok) {
+          const fileData = await fileRes.json();
+          ghFileSha = fileData.sha;
+          ghLog(`Found existing file (SHA: ${ghFileSha.slice(0, 7)}). Ready to pull/push.`, 'ok');
+        } else if (fileRes.status === 404) {
+          ghFileSha = null;
+          ghLog(`File does not exist yet. First push will create ${cfg.path}.`, 'warn');
+        } else {
+          throw new Error(`File check failed (${fileRes.status})`);
+        }
+        setSyncStatus('Synced');
+        showToast('GitHub connection verified!', 'recovery');
+        return true;
+      } catch (err) {
+        ghLog(`Connection error: ${err.message}`, 'err');
+        setSyncStatus('Error');
+        showToast('GitHub connection failed', 'run');
+        return false;
+      }
+    }
+
+    async function pullFromGitHub() {
+      saveGitHubConfig();
+      const cfg = getGitHubConfig();
+      if (!cfg.repo || !cfg.token) {
+        ghLog('Error: Repo and PAT are required to pull profiles.', 'err');
+        setSyncStatus('Error');
+        return;
+      }
+      setSyncStatus('Syncing');
+      ghLog(`Pulling ${cfg.path} from ${cfg.repo}@${cfg.branch}...`);
+      try {
+        const res = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${cfg.path}?ref=${encodeURIComponent(cfg.branch)}`, {
+          headers: { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github+json' },
+        });
+        if (!res.ok) throw new Error(`Pull failed (${res.status})`);
+        const data = await res.json();
+        ghFileSha = data.sha;
+        const parsed = JSON.parse(base64ToUtf8(data.content));
+        const profileKey = (appState.user.email || appState.user.name || 'default').toLowerCase();
+        if (parsed.profiles && parsed.profiles[profileKey]) {
+          appState = { ...defaultState(), ...parsed.profiles[profileKey] };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+          updateProfileUI();
+          renderAll();
+          ghLog(`Merged profile "${profileKey}" from GitHub (SHA: ${ghFileSha.slice(0, 7)}).`, 'ok');
+        } else {
+          ghLog(`Pulled database (${Object.keys(parsed.profiles || {}).length} profile(s)). No match for "${profileKey}".`, 'warn');
+        }
+        setSyncStatus('Synced');
+        showToast('Pulled profiles from GitHub!', 'bike');
+      } catch (err) {
+        ghLog(`Pull error: ${err.message}`, 'err');
+        setSyncStatus('Error');
+        showToast('Pull from GitHub failed', 'run');
+      }
+    }
+
+    async function pushToGitHub(isAuto = false) {
+      saveGitHubConfig();
+      const cfg = getGitHubConfig();
+      if (!cfg.repo || !cfg.token) {
+        if (!isAuto) {
+          ghLog('Error: Repo and PAT are required to push profiles.', 'err');
+          setSyncStatus('Error');
+        }
+        return;
+      }
+      setSyncStatus('Syncing');
+      ghLog(`${isAuto ? '[auto] ' : ''}Pushing profiles to ${cfg.repo}/${cfg.path}...`);
+      try {
+        const headers = { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
+        let existingDb = { updatedAt: new Date().toISOString(), profiles: {} };
+
+        // Fetch latest SHA and merge existing profiles so no one is overwritten
+        const getRes = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${cfg.path}?ref=${encodeURIComponent(cfg.branch)}`, { headers });
+        if (getRes.ok) {
+          const existingFile = await getRes.json();
+          ghFileSha = existingFile.sha;
+          try { existingDb = JSON.parse(base64ToUtf8(existingFile.content)); } catch (e) {}
+          if (!existingDb.profiles) existingDb.profiles = {};
+        } else if (getRes.status === 404) {
+          ghFileSha = null;
+        }
+
+        const profileKey = (appState.user.email || appState.user.name || 'default').toLowerCase();
+        existingDb.updatedAt = new Date().toISOString();
+        existingDb.profiles[profileKey] = appState;
+
+        const payload = {
+          message: 'chore(sync): update STRIDE profiles',
+          content: utf8ToBase64(JSON.stringify(existingDb, null, 2)),
+          branch: cfg.branch,
+        };
+        if (ghFileSha) payload.sha = ghFileSha;
+
+        const putRes = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/${cfg.path}`, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(payload),
+        });
+        if (!putRes.ok) {
+          const errText = await putRes.text();
+          throw new Error(`PUT failed (${putRes.status}): ${errText.slice(0, 120)}`);
+        }
+        const putData = await putRes.json();
+        ghFileSha = putData.content?.sha || ghFileSha;
+        ghLog(`Synced "${profileKey}" successfully (commit ${putData.commit?.sha?.slice(0, 7) || 'ok'}).`, 'ok');
+        setSyncStatus('Synced');
+        if (!isAuto) showToast('Profiles synced to GitHub!', 'recovery');
+      } catch (err) {
+        ghLog(`Push error: ${err.message}`, 'err');
+        setSyncStatus('Error');
+        if (!isAuto) showToast('GitHub sync failed', 'run');
+      }
+    }
+
+    function scheduleAutoSync() {
+      const cfg = getGitHubConfig();
+      if (!cfg.autoSync || !cfg.repo || !cfg.token) return;
+      clearTimeout(ghSyncTimer);
+      setSyncStatus('Syncing');
+      ghSyncTimer = setTimeout(() => pushToGitHub(true), 2000);
+    }
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    // ---------------- GLOSSARY & ANATOMY DATA ----------------
+    const GLOSSARY_ITEMS = [
+      { cat: 'Energy & Metabolism', term: 'Active Calories', tag: 'Burn', desc: 'Calories burned specifically through physical movement—both intentional workouts (Swim, Bike, Run, Strength) and everyday NEAT like walking or taking stairs.' },
+      { cat: 'Energy & Metabolism', term: 'Resting Calories (BMR)', tag: 'Baseline', desc: 'Basal Metabolic Rate: the energy your body burns at total rest just to keep your heart, brain, lungs, hormones, and organs functioning. Usually 60–75% of daily burn.' },
+      { cat: 'Energy & Metabolism', term: 'TDEE', tag: 'Formula', desc: 'Total Daily Energy Expenditure = Resting Calories (BMR) + Active Calories (NEAT + Workouts) + Thermic Effect of Food (TEF).' },
+      { cat: 'Energy & Metabolism', term: 'NEAT', tag: 'Daily Move', desc: 'Non-Exercise Activity Thermogenesis: all calories burned from unconscious movement outside formal training—walking, standing, posture, and fidgeting.' },
+      { cat: 'Triathlon Metrics', term: 'VO2 Max', tag: 'Aerobic', desc: 'The maximum rate of oxygen your body can absorb and use during intense exercise (mL/kg/min). A premier indicator of endurance engine capacity.' },
+      { cat: 'Triathlon Metrics', term: 'FTP (Functional Threshold Power)', tag: 'Bike', desc: 'The highest average cycling wattage you can sustain for roughly 1 hour. Used to calculate personalized power training zones.' },
+      { cat: 'Triathlon Metrics', term: 'Zone 2 Training', tag: 'Base', desc: 'Low-to-moderate aerobic intensity where you can still speak in short sentences. Builds mitochondrial density and maximizes fat oxidation.' },
+      { cat: 'Triathlon Metrics', term: 'CSS (Critical Swim Speed)', tag: 'Swim', desc: 'Your approximate lactate threshold swim pace per 100m, used to structure targeted pool intervals.' },
+      { cat: 'Body Composition', term: 'Subcutaneous Fat', tag: 'Layer', desc: 'Fat stored just beneath the skin. Cushions impacts and serves as a slow-burning fuel reserve during multi-hour endurance events.' },
+      { cat: 'Body Composition', term: 'Visceral Fat', tag: 'Health', desc: 'Deep fat stored around abdominal organs. Keeping this low reduces systemic inflammation and improves HRV and recovery.' },
+      { cat: 'Body Composition', term: 'Lean Body Mass', tag: 'Power', desc: 'Everything in your body except fat: skeletal muscle, bones, water, and organs. Higher lean mass supports better power-to-weight ratios.' },
+      { cat: 'Recovery & Sleep', term: 'HRV (Heart Rate Variability)', tag: 'CNS', desc: 'The variation in milliseconds between consecutive heartbeats. Higher relative HRV usually signals good recovery and readiness to train hard.' },
+      { cat: 'Recovery & Sleep', term: 'Resting Heart Rate (RHR)', tag: 'Heart', desc: 'Your lowest heart rate while completely at rest (ideally measured upon waking). A rising RHR can flag fatigue, stress, or illness.' },
+      { cat: 'Recovery & Sleep', term: 'REM & Deep Sleep', tag: 'Repair', desc: 'Deep sleep drives physical tissue repair and growth hormone release; REM sleep consolidates motor skills and mental sharpness.' },
+      { cat: 'Nutrition & Hydration', term: 'Electrolytes (Na+, K+, Mg2+)', tag: 'Hydration', desc: 'Minerals lost in sweat that regulate nerve impulses, muscle contractions, and fluid balance. Crucial during warm or long sessions.' },
+      { cat: 'Nutrition & Hydration', term: 'Glycogen', tag: 'Fuel', desc: 'Stored carbohydrate in your muscles and liver. Primary high-octane fuel source for tempo, threshold, and race-pace efforts.' },
+    ];
+
+    const MUSCLE_DATA = {
+      quads: { name: 'Quadriceps (Quads)', role: 'Primary powerhouse for cycling pedal downstroke (12 to 5 o\'clock), knee stabilization during running impact, and explosive flutter kicks in swimming.', beg: ['Bodyweight Squats', 'Wall Sits', 'Step-Ups'], int: ['Goblet Squats', 'Walking Lunges', 'Bulgarian Split Squats'], exp: ['Barbell Front Squats', 'Single-Leg Pistol Squats', 'Weighted Box Jumps'] },
+      hamstrings: { name: 'Hamstrings', role: 'Drives knee flexion during the cycling upstroke and powers hip extension at high running speeds while protecting the ACL.', beg: ['Glute Bridges', 'Good Mornings (BW)', 'Stability Ball Curls'], int: ['Romanian Deadlifts (DB)', 'Single-Leg Bridges', 'Hamstring Walkouts'], exp: ['Nordic Hamstring Curls', 'Barbell Deadlifts', 'Heavy Kettlebell Swings'] },
+      calves: { name: 'Calves (Gastrocnemius & Soleus)', role: 'Absorbs ground reaction force on every running stride, stabilizes the ankle on the bike, and keeps the foot pointed in the swim kick.', beg: ['Standing Calf Raises', 'Ankle Circles', 'Seated Calf Raises'], int: ['Single-Leg Calf Raises', 'Jump Rope Intervals', 'Bent-Knee Soleus Raises'], exp: ['Weighted Eccentric Drops', 'Pogo Hops', 'Hill Sprint Bounds'] },
+      glutes: { name: 'Glutes (Maximus & Medius)', role: 'The engine of athletic posture. Stabilizes the pelvis during running to prevent hip drop and generates peak wattage on the bike.', beg: ['Clamshells', 'Glute Bridges', 'Monster Walks'], int: ['Hip Thrusts', 'Single-Leg RDLs', 'Lateral Band Walks'], exp: ['Heavy Barbell Hip Thrusts', 'Weighted Step-Downs', 'Reverse Lunges w/ Drive'] },
+      core: { name: 'Core & Trunk', role: 'Transfers force seamlessly between upper and lower body, maintains a hydrodynamic streamline in the water, and keeps aero position stable.', beg: ['Forearm Plank', 'Dead Bugs', 'Bird-Dogs'], int: ['Side Planks w/ Lift', 'Hollow Body Hold', 'Russian Twists'], exp: ['Hanging Leg Raises', 'Ab Wheel Rollouts', 'Weighted Pallof Press'] },
+      lats: { name: 'Latissimus Dorsi (Lats)', role: 'The single most important propulsion muscle in freestyle swimming, driving the catch and pull phase underwater.', beg: ['Resistance Band Pulldowns', 'Incline Rows', 'Straight-Arm Pressdowns'], int: ['Lat Pulldowns', 'Single-Arm DB Rows', 'Assisted Pull-Ups'], exp: ['Weighted Pull-Ups', 'Medicine Ball Slams', 'Heavy Barbell Rows'] },
+      chest: { name: 'Chest (Pectorals)', role: 'Assists the early catch phase of swimming and stabilizes the upper torso during aggressive out-of-the-saddle climbs.', beg: ['Incline Push-Ups', 'DB Floor Press', 'Chest Stretch'], int: ['Standard Push-Ups', 'Dumbbell Bench Press', 'Cable Flyes'], exp: ['Weighted Dips', 'Barbell Bench Press', 'Plyometric Clap Push-Ups'] },
+      shoulders: { name: 'Shoulders (Deltoids)', role: 'Powers arm recovery in swimming and supports sustained neck/shoulder endurance in triathlon aerobars.', beg: ['Band Pull-Aparts', 'Wall Slides', 'Light Lateral Raises'], int: ['Overhead DB Press', 'Face Pulls', 'Scapular Push-Ups'], exp: ['Arnold Press', 'Handstand Holds', 'Heavy Turkish Get-Ups'] },
+      biceps: { name: 'Biceps', role: 'Flexes the elbow during the mid-pull swimming stroke and stabilizes handlebars on technical descents.', beg: ['Band Curls', 'Hammer Curls', 'Isometric Holds'], int: ['Dumbbell Curls', 'Chin-Up Negatives', 'Incline Curls'], exp: ['Weighted Chin-Ups', 'Zottman Curls', 'EZ-Bar Heavy Curls'] },
+      triceps: { name: 'Triceps', role: 'Drives the final explosive push phase at the back of the swim stroke and supports upper-body weight on the aerobars.', beg: ['Tricep Band Pushdowns', 'Bench Dips', 'Knee Diamond Push-Ups'], int: ['Overhead DB Extensions', 'Cable Rope Pushdowns', 'Close-Grip Push-Ups'], exp: ['Weighted Parallel Dips', 'Skull Crushers', 'Close-Grip Barbell Press'] },
+    };
+
+    const FAT_LAYERS_DATA = {
+      skin: { badge: 'Layer 1 of 5', title: 'Epidermis & Dermis (Skin)', desc: 'Your body\'s primary protective barrier and thermoregulation engine. During long triathlon sessions, sweat glands dissipate core heat so muscles keep performing.', range: 'Hydrated, UV-protected, elastic recovery', tips: ['Hydrate with electrolytes before, during, and after workouts.', 'Wear breathable UV-protective apparel for outdoor rides/runs.', 'Prioritize collagen-rich nutrition and Vitamin C.'] },
+      subcutaneous: { badge: 'Layer 2 of 5', title: 'Subcutaneous Fat (Energy Reserve)', desc: 'Located directly beneath the skin. Cushions impacts and serves as a slow-burning aerobic fuel reserve during multi-hour endurance events.', range: 'Athletes: ~8–15% (Men) | ~16–23% (Women) total body fat', tips: ['Combine a modest caloric deficit (300–500 kcal) with high protein.', 'Log consistent Zone 2 aerobic sessions to maximize fat oxidation.', 'Lift heavy 2–3x weekly to preserve lean muscle.'] },
+      muscle: { badge: 'Layer 3 of 5', title: 'Skeletal Muscle Tissue', desc: 'Dense, metabolically active tissue containing mitochondria that convert oxygen, carbs, and fats into watts and speed.', range: 'High mitochondrial density & balanced symmetry', tips: ['Progressive overload strength training tailored to triathletes.', 'Consume 25–40g protein within 2 hours post-workout.', 'Sleep 7.5–9 hours nightly for peak growth hormone & repair.'] },
+      visceral: { badge: 'Layer 4 of 5', title: 'Visceral Fat (Deep Organ Cushion)', desc: 'Stored deep around internal organs. Excess visceral fat drives systemic inflammation, elevates resting HR, and lowers HRV.', range: 'Optimal: Very low visceral rating (1–4 scale)', tips: ['Minimize refined sugars, alcohol, and ultra-processed foods.', 'Manage cortisol through sleep hygiene and recovery days.', 'Include HIIT or threshold intervals 1–2x weekly alongside Zone 2.'] },
+      bone: { badge: 'Layer 5 of 5', title: 'Bone Density & Structural Frame', desc: 'The rigid framework anchoring tendons and absorbing impact. Swimmers/cyclists have less loading, so running and strength work are vital.', range: 'High mineral density (DEXA Z-score > 0)', tips: ['Include impact-loading exercises (running, plyometrics, squats).', 'Ensure adequate Calcium, Vitamin D3, and Magnesium.', 'Avoid chronic low energy availability (RED-S).'] },
+    };
+
+    // ---------------- TOAST ----------------
+    function showToast(msg, color = 'swim') {
+      const container = document.getElementById('toast-container');
+      const colors = { swim: 'border-swim/40 text-swim', bike: 'border-bike/40 text-bike', run: 'border-run/40 text-run', recovery: 'border-recovery/40 text-recovery' };
+      const el = document.createElement('div');
+      el.className = `glass-card px-4 py-3 rounded-xl text-xs font-semibold border ${colors[color] || colors.swim} shadow-xl pointer-events-auto transition-all duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; setTimeout(() => el.remove(), 300); }, 3000);
+    }
+
+    // ---------------- AUTH ----------------
+    function switchAuthMode(mode) {
+      appState.authMode = mode;
+      const extra = document.getElementById('signup-extra-fields');
+      const tabLogin = document.getElementById('auth-tab-login');
+      const tabSignup = document.getElementById('auth-tab-signup');
+      const btn = document.getElementById('auth-submit-btn');
+      if (mode === 'signup') {
+        extra.classList.remove('hidden');
+        tabSignup.classList.add('bg-white/10', 'text-white'); tabSignup.classList.remove('text-gray-400');
+        tabLogin.classList.remove('bg-white/10', 'text-white'); tabLogin.classList.add('text-gray-400');
+        btn.textContent = 'Create Athlete Profile';
+      } else {
+        extra.classList.add('hidden');
+        tabLogin.classList.add('bg-white/10', 'text-white'); tabLogin.classList.remove('text-gray-400');
+        tabSignup.classList.remove('bg-white/10', 'text-white'); tabSignup.classList.add('text-gray-400');
+        btn.textContent = 'Enter Command Center';
+      }
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      if (appState.authMode === 'signup') {
+        appState.user.name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
+        appState.user.level = document.getElementById('auth-level').value;
+        appState.user.goal = document.getElementById('auth-goal').value.trim() || 'Set Goal';
+      } else {
+        appState.user.name = email.split('@')[0].replace(/[._-]/g, ' ');
+      }
+      appState.user.email = email;
+      try {
+        if (window.fbAuth) {
+          if (appState.authMode === 'signup') await window.fbSignUp(window.fbAuth, email, password);
+          else await window.fbSignIn(window.fbAuth, email, password);
+        }
+      } catch (err) {}
+      saveState();
+      launchApp();
+      showToast(`Welcome to STRIDE, ${appState.user.name}!`, 'swim');
+    }
+
+    function enterGuestMode() {
+      appState.user = { name: 'Guest Athlete', email: '', level: 'All Levels', goal: 'Set Goal' };
+      saveState();
+      launchApp();
+      showToast('Started clean Guest session at 0!', 'bike');
+    }
+
+    function launchApp() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('fab-chat').classList.remove('hidden');
+      updateProfileUI();
+      renderAll();
+    }
+
+    function handleLogout() {
+      if (window.fbAuth && window.fbSignOut) window.fbSignOut(window.fbAuth).catch(() => {});
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('fab-chat').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+    }
+
+    function updateProfileUI() {
+      const initials = (appState.user.name || 'AT').split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+      document.getElementById('profile-avatar').textContent = initials;
+      document.getElementById('sidebar-user-name').textContent = appState.user.name;
+      document.getElementById('sidebar-user-meta').textContent = `${appState.user.level} • ${appState.user.goal}`;
+      document.getElementById('dash-name').textContent = appState.user.name.split(' ')[0];
+    }
+
+    // ---------------- NAVIGATION ----------------
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabId}`);
+      if (target) target.classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabId) btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition bg-swim/15 text-swim border border-swim/30';
+        else btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition text-gray-400 hover:text-white hover:bg-white/5 border border-transparent';
+      });
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      lucide.createIcons();
+    }
+    function toggleMobileSidebar() { document.getElementById('sidebar').classList.toggle('-translate-x-full'); }
+
+    // ---------------- DASHBOARD ----------------
+    function renderBiometrics() {
+      const lastHrv = appState.hrvHistory.length ? appState.hrvHistory[appState.hrvHistory.length - 1] : null;
+      const lastVo2 = appState.vo2History.length ? appState.vo2History[appState.vo2History.length - 1] : null;
+      document.getElementById('dash-hrv').textContent = lastHrv !== null ? lastHrv : '—';
+      document.getElementById('dash-vo2').textContent = lastVo2 !== null ? lastVo2 : '—';
+      document.getElementById('dash-rhr').textContent = appState.rhr !== null ? appState.rhr : '—';
+      document.getElementById('dash-hrv-badge').textContent = lastHrv !== null ? 'Logged' : 'Tap to log';
+      document.getElementById('dash-vo2-badge').textContent = lastVo2 !== null ? 'Logged' : 'Tap to log';
+      document.getElementById('dash-rhr-badge').textContent = appState.rhr !== null ? 'Logged' : 'Tap to log';
+    }
+
+    function renderSteps() {
+      const pct = Math.min(100, Math.round((appState.steps / appState.stepsGoal) * 100));
+      document.getElementById('steps-ring').style.strokeDashoffset = 326.73 - (pct / 100) * 326.73;
+      document.getElementById('steps-count').textContent = appState.steps.toLocaleString();
+      document.getElementById('steps-pct').textContent = `${pct}%`;
+    }
+    function addSteps(amount) { appState.steps += amount; saveState(); renderSteps(); showToast(`Added +${amount.toLocaleString()} steps`, 'recovery'); }
+    function resetSteps() { appState.steps = 0; saveState(); renderSteps(); showToast('Steps reset to 0', 'swim'); }
+
+    function renderWater() {
+      const pct = Math.min(100, Math.round((appState.water / appState.waterGoal) * 100));
+      document.getElementById('water-bar').style.width = `${pct}%`;
+      document.getElementById('water-label').textContent = `${appState.water.toFixed(2)} / ${appState.waterGoal.toFixed(1)} L`;
+      const glassCount = Math.round(appState.waterGoal / 0.25);
+      const filled = Math.round(appState.water / 0.25);
+      const container = document.getElementById('water-glasses');
+      container.innerHTML = '';
+      for (let i = 0; i < Math.min(glassCount, 14); i++) {
+        const g = document.createElement('div');
+        g.className = `h-7 rounded-md border transition-all ${i < filled ? 'bg-swim/40 border-swim' : 'bg-white/5 border-white/10'}`;
+        container.appendChild(g);
+      }
+    }
+    function adjustWater(delta) {
+      appState.water = Math.max(0, +(appState.water + delta).toFixed(2));
+      saveState();
+      renderWater();
+      showToast(`Added +${delta >= 1 ? delta + ' L' : Math.round(delta * 1000) + ' ml'} water`, 'swim');
+    }
+
+    function updateSleepUI() {
+      const hrs = Number(document.getElementById('sleep-hours-slider').value);
+      const qual = Number(document.getElementById('sleep-quality-slider').value);
+      const labels = ['—', 'Poor', 'Restless', 'Fair', 'Deep', 'Peak'];
+      document.getElementById('sleep-hours-val').textContent = hrs;
+      document.getElementById('sleep-quality-label').textContent = labels[qual] || '—';
+      if (hrs === 0) {
+        document.getElementById('sleep-score-badge').textContent = 'Not logged';
+      } else {
+        const score = Math.min(100, Math.round((hrs / 8) * 60 + (qual / 5) * 40));
+        document.getElementById('sleep-score-badge').textContent = `Score: ${score}`;
+      }
+    }
+    function saveSleepLog() {
+      appState.sleepHours = Number(document.getElementById('sleep-hours-slider').value);
+      appState.sleepQuality = Number(document.getElementById('sleep-quality-slider').value);
+      saveState();
+      showToast(`Saved sleep: ${appState.sleepHours}h`, 'swim');
+    }
+
+    function renderMileageAndSessions() {
+      ['Swim', 'Bike', 'Run'].forEach(sport => {
+        const d = appState.mileage[sport];
+        const key = sport.toLowerCase();
+        const pct = Math.min(100, Math.round((d.current / d.goal) * 100));
+        document.getElementById(`mileage-${key}-text`).textContent = `${d.current} / ${d.goal} km`;
+        document.getElementById(`mileage-${key}-bar`).style.width = `${pct}%`;
+      });
+
+      const list = document.getElementById('recent-sessions-list');
+      if (!appState.sessions.length) {
+        list.innerHTML = `<div class="p-6 text-center rounded-2xl bg-black/25 border border-dashed border-white/10 text-xs text-gray-500">No workouts logged yet. Click <strong>Quick Log Session</strong> or ask the AI Coach!</div>`;
+        return;
+      }
+      const colorMap = { Swim: 'text-swim bg-swim/10 border-swim/30', Bike: 'text-bike bg-bike/10 border-bike/30', Run: 'text-run bg-run/10 border-run/30', Strength: 'text-recovery bg-recovery/10 border-recovery/30', Rest: 'text-gray-300 bg-white/10 border-white/20' };
+      list.innerHTML = appState.sessions.slice().reverse().slice(0, 6).map(s => `
+        <div class="flex items-center justify-between p-3 rounded-2xl bg-black/30 border border-white/10">
+          <div class="flex items-center gap-3">
+            <span class="px-2 py-1 rounded-lg text-[11px] font-bold border ${colorMap[s.type] || colorMap.Run}">${s.type}</span>
+            <div>
+              <div class="text-sm font-medium text-white">${s.title}</div>
+              <div class="text-[11px] text-gray-400">${s.date} • ${s.dur} min ${s.dist > 0 ? `• ${s.dist} km` : ''}</div>
+            </div>
+          </div>
+          <button onclick="toggleSessionDone(${s.id})" class="p-1.5 rounded-lg ${s.done ? 'text-recovery bg-recovery/15' : 'text-gray-500 bg-white/5'} hover:opacity-80">
+            <i data-lucide="check" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+    function toggleSessionDone(id) {
+      const s = appState.sessions.find(x => x.id === id);
+      if (s) s.done = !s.done;
+      saveState();
+      renderMileageAndSessions();
+      renderCalendar();
+    }
+
+    // ---------------- VISION BOARD ----------------
+    function renderRaceCountdown() {
+      if (!appState.race || !appState.race.date) {
+        document.getElementById('race-name-display').textContent = 'No race set yet';
+        document.getElementById('race-target-display').textContent = 'Click "Set Race Countdown" to pin your target race date and finish goal.';
+        document.getElementById('cd-days').textContent = '—';
+        document.getElementById('cd-hours').textContent = '—';
+        document.getElementById('cd-mins').textContent = '—';
+        return;
+      }
+      document.getElementById('race-name-display').textContent = appState.race.name;
+      document.getElementById('race-target-display').innerHTML = appState.race.target ? `Target Finish: <span class="text-bike font-semibold">${appState.race.target}</span>` : `Race Date: ${appState.race.date}`;
+      const diff = Math.max(0, new Date(appState.race.date).getTime() - Date.now());
+      document.getElementById('cd-days').textContent = Math.floor(diff / (1000 * 60 * 60 * 24));
+      document.getElementById('cd-hours').textContent = String(Math.floor((diff / (1000 * 60 * 60)) % 24)).padStart(2, '0');
+      document.getElementById('cd-mins').textContent = String(Math.floor((diff / (1000 * 60)) % 60)).padStart(2, '0');
+    }
+
+    function renderVisionBoard() {
+      const grid = document.getElementById('vision-grid');
+      if (!appState.visionCards.length) {
+        grid.innerHTML = `<div class="sm:col-span-2 lg:col-span-3 p-10 text-center rounded-3xl bg-black/25 border border-dashed border-white/15">
+          <i data-lucide="sparkles" class="w-8 h-8 text-bike mx-auto mb-3 opacity-80"></i>
+          <h4 class="font-display font-bold text-white text-lg">Your Vision Board is empty</h4>
+          <p class="text-xs text-gray-400 mt-1 mb-4">Pin your own Swim, Bike, Run, and Strength goals or quotes to stay locked in.</p>
+          <button onclick="openVisionModal()" class="px-4 py-2 rounded-xl bg-bike text-obsidian font-semibold text-xs">+ Add First Vision Card</button>
+        </div>`;
+        lucide.createIcons();
+        return;
+      }
+      const styles = { Swim: 'border-swim/30 from-swim/15 to-obsidian', Bike: 'border-bike/30 from-bike/15 to-obsidian', Run: 'border-run/30 from-run/15 to-obsidian', Strength: 'border-recovery/30 from-recovery/15 to-obsidian' };
+      const tagColor = { Swim: 'text-swim', Bike: 'text-bike', Run: 'text-run', Strength: 'text-recovery' };
+      grid.innerHTML = appState.visionCards.map(c => `
+        <div class="glass-card rounded-3xl p-6 bg-gradient-to-br ${styles[c.cat] || styles.Swim} border flex flex-col justify-between min-h-[180px] relative group">
+          <button onclick="deleteVisionCard(${c.id})" class="absolute top-4 right-4 text-gray-500 hover:text-run opacity-0 group-hover:opacity-100 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-widest ${tagColor[c.cat] || 'text-swim'}">${c.cat}</span>
+            <h3 class="font-display text-xl font-bold text-white mt-2">${c.title}</h3>
+          </div>
+          <p class="text-sm text-gray-300 italic mt-4">"${c.quote}"</p>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+    function deleteVisionCard(id) {
+      appState.visionCards = appState.visionCards.filter(c => c.id !== id);
+      saveState();
+      renderVisionBoard();
+      showToast('Card removed', 'run');
+    }
+
+    // ---------------- CALENDAR ----------------
+    function changeMonth(delta) {
+      appState.calMonth += delta;
+      if (appState.calMonth < 0) { appState.calMonth = 11; appState.calYear--; }
+      if (appState.calMonth > 11) { appState.calMonth = 0; appState.calYear++; }
+      renderCalendar();
+    }
+    function renderCalendar() {
+      const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      document.getElementById('cal-month-label').textContent = `${months[appState.calMonth]} ${appState.calYear}`;
+      const firstDay = new Date(appState.calYear, appState.calMonth, 1).getDay();
+      const daysInMonth = new Date(appState.calYear, appState.calMonth + 1, 0).getDate();
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+      for (let i = 0; i < firstDay; i++) grid.innerHTML += `<div class="h-24 rounded-2xl bg-white/[0.02]"></div>`;
+      const badgeColor = { Swim: 'bg-swim/20 text-swim', Bike: 'bg-bike/20 text-bike', Run: 'bg-run/20 text-run', Strength: 'bg-recovery/20 text-recovery', Rest: 'bg-white/10 text-gray-300' };
+      for (let d = 1; d <= daysInMonth; d++) {
+        const mm = String(appState.calMonth + 1).padStart(2, '0');
+        const dd = String(d).padStart(2, '0');
+        const dateStr = `${appState.calYear}-${mm}-${dd}`;
+        const daySessions = appState.sessions.filter(s => s.date === dateStr);
+        const isToday = dateStr === '2026-12-26';
+        grid.innerHTML += `
+          <div onclick="openLogModalForDate('${dateStr}')" class="h-24 p-2 rounded-2xl border transition cursor-pointer flex flex-col justify-between ${isToday ? 'bg-swim/10 border-swim/40' : 'bg-black/30 border-white/5 hover:border-white/20'}">
+            <span class="text-xs font-semibold ${isToday ? 'text-swim' : 'text-gray-400'}">${d}</span>
+            <div class="space-y-1 overflow-hidden">
+              ${daySessions.slice(0, 2).map(s => `<div class="text-[10px] px-1.5 py-0.5 rounded font-semibold truncate ${badgeColor[s.type] || badgeColor.Run}">${s.type} ${s.dist > 0 ? s.dist + 'k' : s.dur + 'm'}</div>`).join('')}
+            </div>
+          </div>`;
+      }
+    }
+    function applyPlanTemplate(level) {
+      if (!level) return;
+      const base = '2026-12-';
+      const templates = {
+        Beginner: [
+          { type: 'Swim', title: 'Easy Technique Swim', dist: 1, dur: 30, date: base + '28' },
+          { type: 'Bike', title: 'Spin Endurance', dist: 20, dur: 45, date: base + '29' },
+          { type: 'Run', title: 'Walk/Jog Intervals', dist: 3, dur: 25, date: base + '30' },
+        ],
+        Intermediate: [
+          { type: 'Swim', title: 'Aerobic Pull Set', dist: 2, dur: 45, date: base + '28' },
+          { type: 'Bike', title: 'Tempo Aero Ride', dist: 50, dur: 100, date: base + '29' },
+          { type: 'Run', title: 'Brick Run Off Bike', dist: 8, dur: 40, date: base + '30' },
+        ],
+        Expert: [
+          { type: 'Swim', title: 'CSS Threshold Set', dist: 3.5, dur: 65, date: base + '28' },
+          { type: 'Bike', title: 'Long Aero Ride', dist: 100, dur: 180, date: base + '29' },
+          { type: 'Run', title: 'Race Pace Brick', dist: 14, dur: 65, date: base + '30' },
+        ],
+      };
+      (templates[level] || []).forEach((t, i) => addWorkoutSession(t.type, t.title, t.dist, t.dur, t.date, false));
+      saveState();
+      renderMileageAndSessions();
+      renderCalendar();
+      showToast(`Added ${level} template week!`, 'bike');
+      document.getElementById('cal-template-select').value = '';
+    }
+
+    // ---------------- MUSCLES ----------------
+    function toggleBodyView(view) {
+      const front = document.getElementById('svg-body-front');
+      const back = document.getElementById('svg-body-back');
+      const btnF = document.getElementById('btn-front-body');
+      const btnB = document.getElementById('btn-back-body');
+      if (view === 'front') {
+        front.classList.remove('hidden'); back.classList.add('hidden');
+        btnF.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold bg-recovery text-obsidian transition';
+        btnB.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition';
+      } else {
+        back.classList.remove('hidden'); front.classList.add('hidden');
+        btnB.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold bg-recovery text-obsidian transition';
+        btnF.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition';
+      }
+    }
+    function initMuscleInteractions() {
+      document.querySelectorAll('.muscle-part').forEach(el => {
+        const handler = () => {
+          document.querySelectorAll('.muscle-part').forEach(p => p.classList.remove('active'));
+          const key = el.dataset.muscle;
+          document.querySelectorAll(`.muscle-part[data-muscle="${key}"]`).forEach(p => p.classList.add('active'));
+          const data = MUSCLE_DATA[key];
+          if (!data) return;
+          document.getElementById('muscle-title').textContent = data.name;
+          document.getElementById('muscle-role').textContent = data.role;
+          document.getElementById('muscle-ex-beg').innerHTML = data.beg.map(x => `<li>${x}</li>`).join('');
+          document.getElementById('muscle-ex-int').innerHTML = data.int.map(x => `<li>${x}</li>`).join('');
+          document.getElementById('muscle-ex-exp').innerHTML = data.exp.map(x => `<li>${x}</li>`).join('');
+        };
+        el.addEventListener('mouseenter', handler);
+        el.addEventListener('click', handler);
+      });
+    }
+
+    // ---------------- GLOSSARY & CALORIE LAB ----------------
+    function updateCalorieLab() {
+      const bmr = Number(document.getElementById('slider-bmr').value);
+      const neat = Number(document.getElementById('slider-neat').value);
+      const workout = Number(document.getElementById('slider-workout').value);
+      const total = bmr + neat + workout;
+      const active = neat + workout;
+      document.getElementById('val-bmr').textContent = `${bmr.toLocaleString()} kcal`;
+      document.getElementById('val-neat').textContent = `${neat.toLocaleString()} kcal`;
+      document.getElementById('val-workout').textContent = `${workout.toLocaleString()} kcal`;
+      document.getElementById('cal-tdee-total').innerHTML = `${total.toLocaleString()} <span class="text-sm font-normal text-gray-400">kcal</span>`;
+      const pBmr = Math.round((bmr / total) * 100);
+      const pNeat = Math.round((neat / total) * 100);
+      const pWork = Math.max(0, 100 - pBmr - pNeat);
+      document.getElementById('bar-bmr').style.width = `${pBmr}%`;
+      document.getElementById('bar-neat').style.width = `${pNeat}%`;
+      document.getElementById('bar-workout').style.width = `${pWork}%`;
+      document.getElementById('cal-split-text').textContent = `${pBmr}% Resting (${bmr.toLocaleString()}) • ${100 - pBmr}% Active (${active.toLocaleString()})`;
+    }
+
+    function setGlossaryCategory(cat) {
+      activeGlossaryCat = cat;
+      document.querySelectorAll('.gl-cat-btn').forEach(btn => {
+        if (btn.textContent.trim() === cat) btn.className = 'gl-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-swim text-obsidian transition';
+        else btn.className = 'gl-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10 transition';
+      });
+      renderGlossaryCards();
+    }
+
+    function renderGlossaryCards() {
+      const q = (document.getElementById('glossary-search')?.value || '').toLowerCase();
+      const filtered = GLOSSARY_ITEMS.filter(item =>
+        (activeGlossaryCat === 'All' || item.cat === activeGlossaryCat) &&
+        (item.term.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q) || item.cat.toLowerCase().includes(q))
+      );
+      const grid = document.getElementById('glossary-grid');
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="md:col-span-2 lg:col-span-3 p-8 text-center rounded-2xl bg-black/25 border border-dashed border-white/10 text-xs text-gray-500">No glossary terms match "${q}".</div>`;
+        return;
+      }
+      grid.innerHTML = filtered.map(item => `
+        <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-swim">${item.cat}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-gray-400">${item.tag}</span>
+            </div>
+            <h4 class="font-display font-bold text-white text-base mb-1.5">${item.term}</h4>
+            <p class="text-xs text-gray-300 leading-relaxed">${item.desc}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function initFatLayerInteractions() {
+      document.querySelectorAll('.fat-layer').forEach(el => {
+        const handler = () => {
+          document.querySelectorAll('.fat-layer').forEach(l => l.classList.remove('active'));
+          el.classList.add('active');
+          const data = FAT_LAYERS_DATA[el.dataset.layer];
+          if (!data) return;
+          document.getElementById('layer-badge').textContent = data.badge;
+          document.getElementById('layer-title').textContent = data.title;
+          document.getElementById('layer-desc').textContent = data.desc;
+          document.getElementById('layer-range').textContent = data.range;
+          document.getElementById('layer-tips').innerHTML = data.tips.map(t => `<li>${t}</li>`).join('');
+        };
+        el.addEventListener('mouseenter', handler);
+        el.addEventListener('click', handler);
+      });
+    }
+
+    // ---------------- HEALTH, CHARTS, BLOOD & MEDS ----------------
+    function renderSparkline(containerId, metaId, data, color, unit) {
+      const box = document.getElementById(containerId);
+      const meta = document.getElementById(metaId);
+      if (!data.length) {
+        meta.textContent = 'No entries yet';
+        box.className = 'h-28 flex items-center justify-center rounded-2xl bg-black/25 border border-dashed border-white/10 text-xs text-gray-500';
+        box.innerHTML = `Log your first reading to plot your trend line`;
+        return;
+      }
+      const last = data[data.length - 1];
+      meta.textContent = `Latest: ${last} ${unit} (${data.length} logged)`;
+      box.className = 'h-28 flex items-center justify-center';
+      const min = Math.min(...data) - 2;
+      const max = Math.max(...data) + 2;
+      const pts = data.map((v, i) => {
+        const x = data.length === 1 ? 160 : 12 + (i / (data.length - 1)) * 296;
+        const y = 92 - ((v - min) / (max - min || 1)) * 74;
+        return `${x},${y}`;
+      }).join(' ');
+      const lastPt = pts.split(' ').pop().split(',');
+      box.innerHTML = `<svg viewBox="0 0 320 110" class="w-full h-28 overflow-visible">
+        <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="5" fill="${color}" />
+      </svg>`;
+    }
+
+    function renderHealthTab() {
+      renderSparkline('hrv-chart-container', 'hrv-chart-meta', appState.hrvHistory, '#00E676', 'ms');
+      renderSparkline('vo2-chart-container', 'vo2-chart-meta', appState.vo2History, '#FFB800', 'mL/kg');
+
+      const bList = document.getElementById('blood-reports-list');
+      if (!appState.bloodReports.length) {
+        bList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-black/25 border border-dashed border-white/10 text-xs text-gray-500">No blood markers added yet.</div>`;
+      } else {
+        const sColors = { Optimal: 'text-recovery bg-recovery/15', Normal: 'text-bike bg-bike/15', Low: 'text-run bg-run/15', High: 'text-run bg-run/15' };
+        bList.innerHTML = appState.bloodReports.map(b => `
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-black/30 border border-white/10">
+            <div><div class="text-sm font-medium text-white">${b.name}</div><div class="text-xs text-gray-400">${b.val}</div></div>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${sColors[b.status] || sColors.Normal}">${b.status}</span>
+          </div>`).join('');
+      }
+
+      const mList = document.getElementById('medicines-list');
+      if (!appState.medicines.length) {
+        mList.innerHTML = `<div class="p-6 text-center rounded-2xl bg-black/25 border border-dashed border-white/10 text-xs text-gray-500">No medicines or supplements added yet.</div>`;
+      } else {
+        mList.innerHTML = appState.medicines.map(m => `
+          <div onclick="toggleMed(${m.id})" class="flex items-center justify-between p-3 rounded-2xl bg-black/30 border border-white/10 cursor-pointer hover:border-swim/30 transition">
+            <div class="flex items-center gap-3">
+              <div class="w-5 h-5 rounded-md border flex items-center justify-center ${m.taken ? 'bg-swim border-swim text-obsidian' : 'border-gray-500'}">
+                ${m.taken ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+              </div>
+              <div>
+                <div class="text-sm font-medium ${m.taken ? 'line-through text-gray-500' : 'text-white'}">${m.name}</div>
+                <div class="text-xs text-gray-400">${m.dose} • ${m.time}</div>
+              </div>
+            </div>
+          </div>`).join('');
+      }
+      lucide.createIcons();
+    }
+    function toggleMed(id) {
+      const m = appState.medicines.find(x => x.id === id);
+      if (m) m.taken = !m.taken;
+      saveState();
+      renderHealthTab();
+    }
+
+    // ---------------- MODALS ----------------
+    let pendingLogDate = '2026-12-26';
+    function openModal(id) {
+      document.getElementById('modal-overlay').classList.remove('hidden');
+      document.getElementById('modal-overlay').classList.add('flex');
+      document.querySelectorAll('#modal-overlay > div').forEach(d => d.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeModals() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      document.getElementById('modal-overlay').classList.remove('flex');
+    }
+    function openLogModal() { pendingLogDate = '2026-12-26'; openModal('modal-log'); }
+    function openLogModalForDate(dateStr) { pendingLogDate = dateStr; openModal('modal-log'); }
+    function openBiometricsModal() { openModal('modal-biometrics'); }
+    function openRaceModal() { openModal('modal-race'); }
+    function openVisionModal() { openModal('modal-vision'); }
+    function openBloodModal() { openModal('modal-blood'); }
+    function openMedModal() { openModal('modal-med'); }
+
+    function submitQuickLog(e) {
+      e.preventDefault();
+      const type = document.getElementById('log-type').value;
+      const dist = Number(document.getElementById('log-dist').value) || 0;
+      const dur = Number(document.getElementById('log-dur').value) || 30;
+      const title = document.getElementById('log-title').value.trim() || `${type} Session`;
+      addWorkoutSession(type, title, dist, dur, pendingLogDate, true);
+      closeModals();
+    }
+
+    function addWorkoutSession(type, title, dist, dur, date, notify = true) {
+      appState.sessions.push({ id: Date.now() + Math.floor(Math.random() * 1000), type, title, dist, dur, date, done: date === '2026-12-26' });
+      if (appState.mileage[type]) appState.mileage[type].current = +(appState.mileage[type].current + dist).toFixed(1);
+      saveState();
+      renderMileageAndSessions();
+      renderCalendar();
+      if (notify) showToast(`Logged ${type}: ${title}`, type === 'Swim' ? 'swim' : type === 'Bike' ? 'bike' : type === 'Run' ? 'run' : 'recovery');
+    }
+
+    function submitBiometrics(e) {
+      e.preventDefault();
+      const hrv = document.getElementById('bio-hrv').value;
+      const vo2 = document.getElementById('bio-vo2').value;
+      const rhr = document.getElementById('bio-rhr').value;
+      if (hrv) appState.hrvHistory.push(Number(hrv));
+      if (vo2) appState.vo2History.push(Number(vo2));
+      if (rhr) appState.rhr = Number(rhr);
+      saveState();
+      renderBiometrics();
+      renderHealthTab();
+      closeModals();
+      showToast('Vitals updated!', 'recovery');
+    }
+
+    function submitRaceCountdown(e) {
+      e.preventDefault();
+      appState.race = {
+        name: document.getElementById('race-input-name').value.trim(),
+        date: document.getElementById('race-input-date').value,
+        target: document.getElementById('race-input-target').value.trim(),
+      };
+      saveState();
+      renderRaceCountdown();
+      closeModals();
+      showToast('Race countdown pinned!', 'swim');
+    }
+
+    function submitVisionCard(e) {
+      e.preventDefault();
+      appState.visionCards.unshift({
+        id: Date.now(),
+        cat: document.getElementById('vis-cat').value,
+        title: document.getElementById('vis-title').value.trim(),
+        quote: document.getElementById('vis-quote').value.trim() || 'Stay relentless.',
+      });
+      saveState();
+      renderVisionBoard();
+      closeModals();
+      showToast('Pinned to Vision Board!', 'bike');
+    }
+
+    function submitBloodMarker(e) {
+      e.preventDefault();
+      appState.bloodReports.unshift({
+        id: Date.now(),
+        name: document.getElementById('blood-name').value.trim(),
+        val: document.getElementById('blood-val').value.trim(),
+        status: document.getElementById('blood-status').value,
+      });
+      saveState();
+      renderHealthTab();
+      closeModals();
+      showToast('Biomarker saved!', 'run');
+    }
+
+    function submitMed(e) {
+      e.preventDefault();
+      appState.medicines.push({
+        id: Date.now(),
+        name: document.getElementById('med-name').value.trim(),
+        dose: document.getElementById('med-dose').value.trim(),
+        time: document.getElementById('med-time').value.trim(),
+        taken: false,
+      });
+      saveState();
+      renderHealthTab();
+      closeModals();
+      showToast('Supplement added!', 'swim');
+    }
+
+    // ---------------- AI COACH ----------------
+    function appendChatMessage(role, text) {
+      const box = document.getElementById('coach-messages');
+      const isUser = role === 'user';
+      box.innerHTML += `
+        <div class="flex gap-3 ${isUser ? 'justify-end' : ''}">
+          ${!isUser ? `<div class="w-8 h-8 rounded-full bg-swim/20 text-swim flex items-center justify-center shrink-0"><i data-lucide="bot" class="w-4 h-4"></i></div>` : ''}
+          <div class="p-3.5 rounded-2xl text-sm max-w-xl ${isUser ? 'bg-swim text-obsidian font-medium' : 'bg-white/5 border border-white/10 text-gray-200'}">${text}</div>
+        </div>`;
+      box.scrollTop = box.scrollHeight;
+      lucide.createIcons();
+    }
+
+    function parseAndExecuteCommand(text) {
+      const lower = text.toLowerCase();
+      // Water command
+      if (lower.includes('water') && (lower.includes('add') || lower.includes('log') || lower.includes('drink'))) {
+        const mlMatch = lower.match(/(\d+)\s*ml/);
+        const lMatch = lower.match(/(\d+(\.\d+)?)\s*l\b/);
+        const addL = mlMatch ? Number(mlMatch[1]) / 1000 : lMatch ? Number(lMatch[1]) : 0.25;
+        adjustWater(addL);
+        return `Logged <strong>+${addL >= 1 ? addL + ' L' : Math.round(addL * 1000) + ' ml'}</strong> of water! You're now at <strong>${appState.water.toFixed(2)} L</strong>.`;
+      }
+      // Workout command
+      if (!(lower.includes('log') || lower.includes('add') || lower.includes('schedule'))) return null;
+      let type = null;
+      if (lower.includes('swim')) type = 'Swim';
+      else if (lower.includes('bike') || lower.includes('ride') || lower.includes('cycle')) type = 'Bike';
+      else if (lower.includes('run') || lower.includes('jog')) type = 'Run';
+      else if (lower.includes('strength') || lower.includes('gym') || lower.includes('lift')) type = 'Strength';
+      if (!type) return null;
+      const kmMatch = lower.match(/(\d+(\.\d+)?)\s*(km|k\b)/);
+      const minMatch = lower.match(/(\d+)\s*(min|minute|minutes|m\b)/);
+      const dist = kmMatch ? Number(kmMatch[1]) : (type === 'Strength' ? 0 : type === 'Bike' ? 30 : type === 'Swim' ? 1.5 : 5);
+      const dur = minMatch ? Number(minMatch[1]) : 45;
+      const date = lower.includes('tomorrow') ? '2026-12-27' : '2026-12-26';
+      addWorkoutSession(type, `AI ${type}`, dist, dur, date, true);
+      return `Done! Logged a <strong>${type}</strong> session (${dist > 0 ? dist + ' km, ' : ''}${dur} min) on <strong>${date}</strong>.`;
+    }
+
+    async function handleChatSubmit(e, inputId) {
+      e.preventDefault();
+      const input = document.getElementById(inputId);
+      const prompt = input.value.trim();
+      if (!prompt) return;
+      input.value = '';
+      appendChatMessage('user', prompt);
+
+      const actionReply = parseAndExecuteCommand(prompt);
+      if (actionReply) { appendChatMessage('ai', actionReply); return; }
+
+      try {
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            systemInstruction: { parts: [{ text: "You are STRIDE AI Coach, a concise, motivating triathlon and strength coach. Keep answers under 3 short sentences." }] }
+          })
+        });
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (reply) { appendChatMessage('ai', reply); return; }
+      } catch (err) {}
+
+      appendChatMessage('ai', "Great question! You can explore our <strong>Athlete Glossary</strong> tab for terms like Active vs. Resting Calories, VO2 Max, and HRV—or tell me <em>\"Log a 5km run today\"</em> or <em>\"Add 500ml water\"</em>!");
+    }
+
+    // ---------------- INITIALIZATION ----------------
+    function renderAll() {
+      renderBiometrics();
+      renderSteps();
+      renderWater();
+      updateSleepUI();
+      renderMileageAndSessions();
+      renderRaceCountdown();
+      renderVisionBoard();
+      renderCalendar();
+      renderHealthTab();
+      updateCalorieLab();
+      renderGlossaryCards();
+      initMuscleInteractions();
+      initFatLayerInteractions();
+      lucide.createIcons();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadGitHubConfig();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
